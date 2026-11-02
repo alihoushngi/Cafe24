@@ -47,6 +47,8 @@ final class Plugin {
 		Rest_Admin_Status::register();
 		Rest_Catalog_Public::register();
 		Rest_Catalog_Admin::register();
+		Rest_Sessions::register();
+		Rest_Tables_Admin::register();
 		Assets::register();
 		Admin_Page::register();
 	}

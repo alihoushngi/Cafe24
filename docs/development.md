@@ -41,6 +41,15 @@ sh scripts/seed-catalog.sh --cleanup
 
 قرارداد: `docs/catalog-api.md`.
 
+## Tables / sessions (task 05)
+
+```bash
+sh scripts/check-tables.sh
+sh scripts/seed-tables.sh
+```
+
+نیازمند `CAFE24_TABLE_TOKEN_KEY` معتبر.
+
 ## داده نمونه
 
 در این مرحله seed خودکار وجود ندارد. seed فقط در تسک‌های بعدی و به‌صورت opt-in اضافه می‌شود.
