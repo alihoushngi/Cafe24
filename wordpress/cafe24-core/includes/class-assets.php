@@ -91,6 +91,8 @@ final class Assets {
 			return;
 		}
 
+		wp_enqueue_media();
+
 		$base_uri = CAFE24_CORE_URL . 'assets/dist/';
 		$handle   = 'cafe24-admin';
 
@@ -106,7 +108,7 @@ final class Assets {
 		wp_enqueue_script(
 			$handle,
 			$base_uri . ltrim( $assets['js'], '/' ),
-			array(),
+			array( 'jquery' ),
 			CAFE24_CORE_VERSION,
 			true
 		);

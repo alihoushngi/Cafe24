@@ -1,0 +1,489 @@
+import { useState } from "react";
+import { useLocale } from "@/locale/LocaleContext";
+import { formatPriceToman } from "@/locale/format";
+import { Button } from "@/ui/Button";
+import { EmptyState } from "@/ui/EmptyState";
+import { Input } from "@/ui/Input";
+import { useToast } from "@/ui/Toast";
+import { staffMutate, type ApiError } from "@/api/client";
+import type { AdminCategory, AdminProduct } from "@/types/catalog";
+
+type Props = {
+  products: AdminProduct[];
+  categories: AdminCategory[];
+  busy: boolean;
+  setBusy: (v: boolean) => void;
+  onReload: () => Promise<void>;
+};
+
+type ProductForm = {
+  id: number | null;
+  name_fa: string;
+  name_en: string;
+  description_fa: string;
+  description_en: string;
+  price_toman: string;
+  available: boolean;
+  status: "draft" | "publish";
+  categories: number[];
+  primary_category_id: number | null;
+  image_id: number | null;
+  gallery_ids: number[];
+};
+
+const emptyProduct = (): ProductForm => ({
+  id: null,
+  name_fa: "",
+  name_en: "",
+  description_fa: "",
+  description_en: "",
+  price_toman: "0",
+  available: true,
+  status: "draft",
+  categories: [],
+  primary_category_id: null,
+  image_id: null,
+  gallery_ids: [],
+});
+
+declare global {
+  interface Window {
+    wp?: {
+      media?: (opts: Record<string, unknown>) => {
+        on: (event: string, cb: () => void) => void;
+        open: () => void;
+        state: () => { get: (key: string) => { first: () => { id: number }; toArray: () => Array<{ id: number }> } };
+      };
+    };
+  }
+}
+
+export function CatalogPanel({ products, categories, busy, setBusy, onReload }: Props) {
+  const { locale, t } = useLocale();
+  const { pushToast } = useToast();
+  const [form, setForm] = useState<ProductForm>(emptyProduct);
+  const [catForm, setCatForm] = useState({
+    id: null as number | null,
+    name_fa: "",
+    name_en: "",
+    parent_id: "" as string,
+    active: true,
+  });
+  const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+
+  function pickMedia(multiple: boolean): Promise<number[]> {
+    return new Promise((resolve, reject) => {
+      if (!window.wp?.media) {
+        reject(new Error("media_unavailable"));
+        return;
+      }
+      const frame = window.wp.media({
+        title: locale === "fa" ? "انتخاب تصویر" : "Select image",
+        multiple,
+        library: { type: "image" },
+      });
+      frame.on("select", () => {
+        const selection = frame.state().get("selection");
+        if (multiple) {
+          resolve(selection.toArray().map((a) => a.id));
+        } else {
+          const first = selection.first();
+          resolve(first ? [first.id] : []);
+        }
+      });
+      frame.open();
+    });
+  }
+
+  function editProduct(p: AdminProduct) {
+    setForm({
+      id: p.id,
+      name_fa: p.name_fa,
+      name_en: p.name_en ?? "",
+      description_fa: p.description_fa ?? "",
+      description_en: p.description_en ?? "",
+      price_toman: String(p.price_toman),
+      available: p.available,
+      status: p.status === "publish" ? "publish" : "draft",
+      categories: [...p.categories],
+      primary_category_id: p.primary_category_id,
+      image_id: p.image_id,
+      gallery_ids: [...p.gallery_ids],
+    });
+    setFieldErrors([]);
+  }
+
+  async function saveProduct() {
+    setBusy(true);
+    setFieldErrors([]);
+    const body: Record<string, unknown> = {
+      name_fa: form.name_fa,
+      name_en: form.name_en.trim() === "" ? null : form.name_en,
+      description_fa: form.description_fa || null,
+      description_en: form.description_en.trim() === "" ? null : form.description_en,
+      price_toman: Number(form.price_toman),
+      available: form.available,
+      status: form.status,
+      categories: form.categories,
+      primary_category_id: form.primary_category_id,
+      image_id: form.image_id,
+      gallery_ids: form.gallery_ids,
+    };
+    try {
+      if (form.id) {
+        await staffMutate(`admin/products/${form.id}`, "PATCH", body);
+      } else {
+        await staffMutate("admin/products", "POST", body);
+      }
+      setForm(emptyProduct());
+      pushToast(locale === "fa" ? "محصول ذخیره شد" : "Product saved", "success");
+      await onReload();
+    } catch (e) {
+      const err = e as ApiError;
+      setFieldErrors(err.data?.fields ?? []);
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archiveProduct(id: number) {
+    setBusy(true);
+    try {
+      await staffMutate(`admin/products/${id}`, "DELETE");
+      pushToast(locale === "fa" ? "بایگانی شد" : "Archived", "success");
+      await onReload();
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCategory() {
+    setBusy(true);
+    try {
+      const body = {
+        name_fa: catForm.name_fa,
+        name_en: catForm.name_en.trim() === "" ? null : catForm.name_en,
+        parent_id: catForm.parent_id === "" ? null : Number(catForm.parent_id),
+        active: catForm.active,
+      };
+      if (catForm.id) {
+        await staffMutate(`admin/categories/${catForm.id}`, "PATCH", body);
+      } else {
+        await staffMutate("admin/categories", "POST", body);
+      }
+      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true });
+      pushToast(locale === "fa" ? "دسته ذخیره شد" : "Category saved", "success");
+      await onReload();
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteCategory(id: number) {
+    setBusy(true);
+    try {
+      await staffMutate(`admin/categories/${id}`, "DELETE");
+      pushToast(locale === "fa" ? "دسته حذف شد" : "Category deleted", "success");
+      await onReload();
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleCategory(id: number) {
+    setForm((f) => {
+      const has = f.categories.includes(id);
+      const categories = has ? f.categories.filter((c) => c !== id) : [...f.categories, id];
+      let primary = f.primary_category_id;
+      if (primary && !categories.includes(primary)) primary = categories[0] ?? null;
+      if (!primary && categories.length > 0) primary = categories[0] ?? null;
+      return { ...f, categories, primary_category_id: primary };
+    });
+  }
+
+  return (
+    <section className="c24-stack">
+      <h2 className="c24-section-title">
+        {form.id
+          ? locale === "fa"
+            ? `ویرایش محصول #${form.id}`
+            : `Edit product #${form.id}`
+          : locale === "fa"
+            ? "محصول جدید"
+            : "New product"}
+      </h2>
+      {fieldErrors.length > 0 ? (
+        <p className="c24-lab-note" role="alert">
+          {locale === "fa" ? "فیلدها" : "Fields"}: {fieldErrors.join(", ")}
+        </p>
+      ) : null}
+      <Input
+        label={locale === "fa" ? "نام فارسی" : "Name FA"}
+        value={form.name_fa}
+        onChange={(e) => setForm((f) => ({ ...f, name_fa: e.target.value }))}
+      />
+      <Input
+        label={locale === "fa" ? "نام انگلیسی" : "Name EN"}
+        value={form.name_en}
+        onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
+      />
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "توضیح فارسی" : "Description FA"}</span>
+        <textarea
+          className="c24-textarea"
+          rows={2}
+          value={form.description_fa}
+          onChange={(e) => setForm((f) => ({ ...f, description_fa: e.target.value }))}
+        />
+      </label>
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "توضیح انگلیسی" : "Description EN"}</span>
+        <textarea
+          className="c24-textarea"
+          rows={2}
+          value={form.description_en}
+          onChange={(e) => setForm((f) => ({ ...f, description_en: e.target.value }))}
+        />
+      </label>
+      <Input
+        label={locale === "fa" ? "قیمت تومان" : "Price toman"}
+        inputMode="numeric"
+        value={form.price_toman}
+        onChange={(e) => setForm((f) => ({ ...f, price_toman: e.target.value }))}
+      />
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
+        <select
+          className="c24-input"
+          value={form.status}
+          onChange={(e) =>
+            setForm((f) => ({ ...f, status: e.target.value === "publish" ? "publish" : "draft" }))
+          }
+        >
+          <option value="draft">draft</option>
+          <option value="publish">publish</option>
+        </select>
+      </label>
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "موجود" : "Available"}</span>
+        <input
+          type="checkbox"
+          checked={form.available}
+          onChange={(e) => setForm((f) => ({ ...f, available: e.target.checked }))}
+        />
+      </label>
+      <fieldset className="c24-field">
+        <legend className="c24-field__label">{locale === "fa" ? "دسته‌ها" : "Categories"}</legend>
+        {categories.map((c) => (
+          <label key={c.id} className="c24-row">
+            <input
+              type="checkbox"
+              checked={form.categories.includes(c.id)}
+              onChange={() => toggleCategory(c.id)}
+            />
+            <span>{locale === "en" ? c.name_en || c.name_fa : c.name_fa}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "دسته اصلی" : "Primary category"}</span>
+        <select
+          className="c24-input"
+          value={form.primary_category_id ?? ""}
+          onChange={(e) =>
+            setForm((f) => ({
+              ...f,
+              primary_category_id: e.target.value === "" ? null : Number(e.target.value),
+            }))
+          }
+        >
+          <option value="">—</option>
+          {form.categories.map((id) => {
+            const c = categories.find((x) => x.id === id);
+            return (
+              <option key={id} value={id}>
+                {c ? (locale === "en" ? c.name_en || c.name_fa : c.name_fa) : id}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+      <div className="c24-row">
+        <Button
+          variant="secondary"
+          type="button"
+          onClick={() => {
+            void pickMedia(false)
+              .then((ids) => setForm((f) => ({ ...f, image_id: ids[0] ?? null })))
+              .catch(() =>
+                pushToast(
+                  locale === "fa" ? "Media Library در دسترس نیست" : "Media Library unavailable",
+                  "danger",
+                ),
+              );
+          }}
+        >
+          {locale === "fa"
+            ? `تصویر اصلی (${form.image_id ?? "—"})`
+            : `Featured (${form.image_id ?? "—"})`}
+        </Button>
+        <Button
+          variant="secondary"
+          type="button"
+          onClick={() => {
+            void pickMedia(true)
+              .then((ids) => setForm((f) => ({ ...f, gallery_ids: ids })))
+              .catch(() =>
+                pushToast(
+                  locale === "fa" ? "Media Library در دسترس نیست" : "Media Library unavailable",
+                  "danger",
+                ),
+              );
+          }}
+        >
+          {locale === "fa"
+            ? `گالری (${form.gallery_ids.length})`
+            : `Gallery (${form.gallery_ids.length})`}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setForm(emptyProduct())}>
+          {t("cancel")}
+        </Button>
+        <Button loading={busy} onClick={() => void saveProduct()}>
+          {t("save")}
+        </Button>
+      </div>
+
+      <h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
+      {products.length === 0 ? (
+        <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
+      ) : (
+        <table className="c24-table">
+          <thead>
+            <tr>
+              <th>{locale === "fa" ? "نام" : "Name"}</th>
+              <th>{locale === "fa" ? "قیمت" : "Price"}</th>
+              <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((p) => (
+              <tr key={p.id}>
+                <td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
+                <td>{formatPriceToman(locale, p.price_toman)}</td>
+                <td>
+                  {p.status} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
+                </td>
+                <td className="c24-row">
+                  <Button variant="ghost" onClick={() => editProduct(p)}>
+                    {locale === "fa" ? "ویرایش" : "Edit"}
+                  </Button>
+                  <Button variant="danger" onClick={() => void archiveProduct(p.id)}>
+                    {locale === "fa" ? "بایگانی" : "Archive"}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <h2 className="c24-section-title">{locale === "fa" ? "دسته‌ها" : "Categories"}</h2>
+      <Input
+        label={locale === "fa" ? "نام فارسی" : "Name FA"}
+        value={catForm.name_fa}
+        onChange={(e) => setCatForm((c) => ({ ...c, name_fa: e.target.value }))}
+      />
+      <Input
+        label={locale === "fa" ? "نام انگلیسی" : "Name EN"}
+        value={catForm.name_en}
+        onChange={(e) => setCatForm((c) => ({ ...c, name_en: e.target.value }))}
+      />
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "والد" : "Parent"}</span>
+        <select
+          className="c24-input"
+          value={catForm.parent_id}
+          onChange={(e) => setCatForm((c) => ({ ...c, parent_id: e.target.value }))}
+        >
+          <option value="">{locale === "fa" ? "بدون والد" : "None"}</option>
+          {categories
+            .filter((c) => c.id !== catForm.id)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {locale === "en" ? c.name_en || c.name_fa : c.name_fa}
+              </option>
+            ))}
+        </select>
+      </label>
+      <label className="c24-field">
+        <span className="c24-field__label">{locale === "fa" ? "فعال" : "Active"}</span>
+        <input
+          type="checkbox"
+          checked={catForm.active}
+          onChange={(e) => setCatForm((c) => ({ ...c, active: e.target.checked }))}
+        />
+      </label>
+      <div className="c24-row">
+        <Button loading={busy} onClick={() => void saveCategory()}>
+          {catForm.id
+            ? locale === "fa"
+              ? "به‌روزرسانی دسته"
+              : "Update category"
+            : locale === "fa"
+              ? "ایجاد دسته"
+              : "Create category"}
+        </Button>
+        {catForm.id ? (
+          <Button
+            variant="ghost"
+            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true })}
+          >
+            {t("cancel")}
+          </Button>
+        ) : null}
+      </div>
+      <ul className="c24-cart-list">
+        {categories.map((c) => (
+          <li key={c.id} className="c24-cart-row">
+            <div>
+              {locale === "en" ? c.name_en || c.name_fa : c.name_fa}
+              {!c.active || !c.path_active ? (
+                <span className="c24-muted"> ({locale === "fa" ? "غیرفعال" : "inactive"})</span>
+              ) : null}
+            </div>
+            <div className="c24-row">
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  setCatForm({
+                    id: c.id,
+                    name_fa: c.name_fa,
+                    name_en: c.name_en ?? "",
+                    parent_id: c.parent_id ? String(c.parent_id) : "",
+                    active: c.active,
+                  })
+                }
+              >
+                {locale === "fa" ? "ویرایش" : "Edit"}
+              </Button>
+              <Button variant="danger" onClick={() => void deleteCategory(c.id)}>
+                {locale === "fa" ? "حذف" : "Delete"}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

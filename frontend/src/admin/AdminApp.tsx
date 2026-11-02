@@ -11,6 +11,7 @@ import { useToast } from "@/ui/Toast";
 import { Input } from "@/ui/Input";
 import { staffGet, staffMutate, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
+import { CatalogPanel } from "./CatalogPanel";
 
 type Tab =
   | "dashboard"
@@ -60,19 +61,21 @@ export function AdminApp() {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [newTableLabel, setNewTableLabel] = useState("");
-  const [productDraft, setProductDraft] = useState({
-    name_fa: "",
-    name_en: "",
-    price_toman: "0",
-  });
   const [busy, setBusy] = useState(false);
+  const [reportFrom, setReportFrom] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+  });
+  const [reportTo, setReportTo] = useState(() => new Date().toISOString());
 
   const loadTab = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       if (tab === "dashboard") {
-        const res = await staffGet<Record<string, unknown>>("admin/reports/summary");
+        const q = new URLSearchParams({ from: reportFrom, to: reportTo });
+        const res = await staffGet<Record<string, unknown>>(`admin/reports/summary?${q}`);
         setSummary(res.data);
       } else if (tab === "catalog") {
         const [p, c] = await Promise.all([
@@ -100,45 +103,11 @@ export function AdminApp() {
     } finally {
       setLoading(false);
     }
-  }, [tab]);
+  }, [tab, reportFrom, reportTo]);
 
   useEffect(() => {
     void loadTab();
   }, [loadTab]);
-
-  async function createProduct() {
-    setBusy(true);
-    try {
-      await staffMutate("admin/products", "POST", {
-        name_fa: productDraft.name_fa,
-        name_en: productDraft.name_en || null,
-        price_toman: Number(productDraft.price_toman),
-        available: true,
-        status: "publish",
-      });
-      setProductDraft({ name_fa: "", name_en: "", price_toman: "0" });
-      pushToast(locale === "fa" ? "محصول ساخته شد" : "Product created", "success");
-      await loadTab();
-    } catch (e) {
-      const err = e as ApiError;
-      pushToast(err.message || err.code, "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleProductAvailable(p: AdminProduct) {
-    setBusy(true);
-    try {
-      await staffMutate(`admin/products/${p.id}`, "PATCH", { available: !p.available });
-      await loadTab();
-    } catch (e) {
-      const err = e as ApiError;
-      pushToast(err.message || err.code, "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function createTable() {
     if (!newTableLabel.trim()) return;
@@ -170,24 +139,32 @@ export function AdminApp() {
   }
 
   async function printQr(id: number) {
+    // Open window synchronously to avoid popup blockers; write after await.
+    const w = window.open("about:blank", "cafe24-qr-print", "width=480,height=720");
+    if (!w) {
+      pushToast(locale === "fa" ? "پاپ‌آپ مسدود شد" : "Popup blocked", "danger");
+      return;
+    }
     try {
+      w.document.write(
+        `<!doctype html><html><body style="font-family:system-ui;padding:24px;text-align:center">${
+          locale === "fa" ? "در حال آماده‌سازی…" : "Preparing…"
+        }</body></html>`,
+      );
       const res = await staffGet<{ url: string; label: string }>(`admin/tables/${id}/qr-payload`);
       const url = res.data.url;
       const label = res.data.label;
-      const dataUrl = await QRCode.toDataURL(url, { width: 280, margin: 1 });
-      const w = window.open("", "_blank", "noopener,noreferrer,width=480,height=720");
-      if (!w) {
-        pushToast(locale === "fa" ? "پاپ‌آپ مسدود شد" : "Popup blocked", "danger");
-        return;
-      }
+      const dataUrl = await QRCode.toDataURL(url, { width: 280, margin: 4, errorCorrectionLevel: "M" });
       const title = locale === "fa" ? "چاپ QR میز" : "Print table QR";
       const hint =
         locale === "fa"
           ? "این برگه فقط برای چاپ کارکنان است. توکن را در کانال عمومی نفرستید."
           : "Staff print sheet only. Do not share the token on public channels.";
+      w.document.open();
       w.document.write(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"/><title>${title} ${label}</title>
 <style>
-body{font-family:system-ui,sans-serif;padding:24px;text-align:center;color:#111}
+@font-face{font-family:"Yekan Bakh";src:local("Yekan Bakh")}
+body{font-family:"Yekan Bakh",Tahoma,sans-serif;padding:24px;text-align:center;color:#111}
 img{width:280px;height:280px}
 .url{word-break:break-all;font-size:11px;margin-top:12px;max-width:36rem;margin-inline:auto}
 @media print{button{display:none}}
@@ -202,6 +179,11 @@ img{width:280px;height:280px}
       w.document.close();
     } catch (e) {
       const err = e as ApiError;
+      try {
+        w.close();
+      } catch {
+        /* ignore */
+      }
       pushToast(err.message || err.code, "danger");
     }
   }
@@ -286,12 +268,45 @@ img{width:280px;height:280px}
         />
       ) : null}
 
-      {!loading && !error && tab === "dashboard" && summary ? (
+      {!loading && !error && tab === "dashboard" ? (
         <section className="c24-stack">
-          <h2 className="c24-section-title">{locale === "fa" ? "خلاصه فروش تسویه‌شده" : "Settled sales summary"}</h2>
-          <pre className="c24-lab-note" style={{ whiteSpace: "pre-wrap" }}>
-            {JSON.stringify(summary, null, 2)}
-          </pre>
+          <h2 className="c24-section-title">
+            {locale === "fa" ? "خلاصه فروش تسویه‌شده" : "Settled sales summary"}
+          </h2>
+          <div className="c24-row">
+            <Input
+              label={locale === "fa" ? "از (ISO)" : "From (ISO)"}
+              value={reportFrom}
+              onChange={(e) => setReportFrom(e.target.value)}
+            />
+            <Input
+              label={locale === "fa" ? "تا (ISO)" : "To (ISO)"}
+              value={reportTo}
+              onChange={(e) => setReportTo(e.target.value)}
+            />
+            <Button variant="secondary" onClick={() => void loadTab()}>
+              {t("retry")}
+            </Button>
+          </div>
+          {summary ? (
+            <div className="c24-row">
+              <p>
+                <strong>{locale === "fa" ? "فروش تسویه" : "Settled sales"}:</strong>{" "}
+                {formatPriceToman(locale, Number(summary.settled_sales_toman ?? summary.total_toman ?? 0))}
+              </p>
+              <p>
+                <strong>{locale === "fa" ? "تعداد تسویه" : "Settlements"}:</strong>{" "}
+                {String(summary.settlement_count ?? summary.count ?? "—")}
+              </p>
+            </div>
+          ) : (
+            <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
+          )}
+          {summary ? (
+            <pre className="c24-lab-note" style={{ whiteSpace: "pre-wrap" }}>
+              {JSON.stringify(summary, null, 2)}
+            </pre>
+          ) : null}
           <p className="c24-muted">
             {locale === "fa"
               ? "گزارش فقط بر اساس تسویه واقعی است، نه ثبت سفارش."
@@ -301,78 +316,13 @@ img{width:280px;height:280px}
       ) : null}
 
       {!loading && !error && tab === "catalog" ? (
-        <section className="c24-stack">
-          <h2 className="c24-section-title">{locale === "fa" ? "محصول جدید" : "New product"}</h2>
-          <Input
-            label={locale === "fa" ? "نام فارسی" : "Name (FA)"}
-            value={productDraft.name_fa}
-            onChange={(e) => setProductDraft((d) => ({ ...d, name_fa: e.target.value }))}
-          />
-          <Input
-            label={locale === "fa" ? "نام انگلیسی (اختیاری)" : "Name (EN optional)"}
-            value={productDraft.name_en}
-            onChange={(e) => setProductDraft((d) => ({ ...d, name_en: e.target.value }))}
-          />
-          <Input
-            label={locale === "fa" ? "قیمت تومان" : "Price (toman)"}
-            inputMode="numeric"
-            value={productDraft.price_toman}
-            onChange={(e) => setProductDraft((d) => ({ ...d, price_toman: e.target.value }))}
-          />
-          <Button loading={busy} onClick={() => void createProduct()}>
-            {locale === "fa" ? "ایجاد" : "Create"}
-          </Button>
-
-          <h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
-          {products.length === 0 ? (
-            <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
-          ) : (
-            <table className="c24-table">
-              <thead>
-                <tr>
-                  <th>{locale === "fa" ? "نام" : "Name"}</th>
-                  <th>{locale === "fa" ? "قیمت" : "Price"}</th>
-                  <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
-                    <td>{formatPriceToman(locale, p.price_toman)}</td>
-                    <td>
-                      {p.status} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
-                    </td>
-                    <td>
-                      <Button variant="ghost" onClick={() => void toggleProductAvailable(p)}>
-                        {p.available
-                          ? locale === "fa"
-                            ? "ناموجود"
-                            : "Mark unavailable"
-                          : locale === "fa"
-                            ? "موجود"
-                            : "Mark available"}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          <h2 className="c24-section-title">{locale === "fa" ? "دسته‌ها" : "Categories"}</h2>
-          <ul className="c24-cart-list">
-            {categories.map((c) => (
-              <li key={c.id}>
-                {locale === "en" ? c.name_en || c.name_fa : c.name_fa}
-                {!c.active || !c.path_active ? (
-                  <span className="c24-muted"> ({locale === "fa" ? "غیرفعال" : "inactive"})</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <CatalogPanel
+          products={products}
+          categories={categories}
+          busy={busy}
+          setBusy={setBusy}
+          onReload={loadTab}
+        />
       ) : null}
 
       {!loading && !error && tab === "tables" ? (
