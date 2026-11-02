@@ -1,5 +1,7 @@
 # Cafe24 Final Audit
 
+> **Superseded for remediation status:** see [`task/REMEDIATION-AUDIT.md`](REMEDIATION-AUDIT.md) (post independent review). This file remains historical evidence for the original 05–26 wave and must not be treated as current release readiness.
+
 ## الف) وضعیت نهایی
 
 **Ready for local review** (Partial نسبت به production).

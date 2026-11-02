@@ -53,9 +53,11 @@ if unzip -l "$OUT/cafe24-core.zip" | grep -E 'node_modules|\.env' >/dev/null 2>&
   exit 1
 fi
 
-# Require manifest in theme
+# Require manifest in theme and web-push vendor in plugin
 unzip -l "$OUT/cafe24-theme.zip" | grep -q 'assets/dist/manifest.json'
 unzip -l "$OUT/cafe24-core.zip" | grep -q 'assets/dist/manifest.json'
+unzip -l "$OUT/cafe24-core.zip" | grep -q 'vendor/minishlink/web-push'
+unzip -l "$OUT/cafe24-core.zip" | grep -q 'vendor/autoload.php'
 
 echo "OK: $OUT/cafe24-theme.zip"
 echo "OK: $OUT/cafe24-core.zip"
