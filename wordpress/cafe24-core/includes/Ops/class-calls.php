@@ -100,7 +100,11 @@ final class Calls {
 			return Http::error( 'temporarily_unavailable', __( 'Could not create call.', 'cafe24' ), 503 );
 		}
 		$cid = (int) $wpdb->insert_id;
-		Events::append( null, $cid, null, 'call_opened', null, self::OPEN, null );
+		$ev  = Events::append( null, $cid, null, 'call_opened', null, self::OPEN, null );
+		if ( is_wp_error( $ev ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $ev;
+		}
 		$wpdb->query( 'COMMIT' );
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . $wpdb->prefix . 'c24_calls WHERE id = %d', $cid ), ARRAY_A );
 		return array( 'call' => self::dto( is_array( $row ) ? $row : array() ), 'created' => true );
@@ -172,7 +176,11 @@ final class Calls {
 			}
 		}
 		$wpdb->update( $wpdb->prefix . 'c24_calls', $fields, array( 'id' => $id ), $formats, array( '%d' ) );
-		Events::append( null, $id, Staff_Auth::actor_id(), 'call_status', $from, $status, null );
+		$ev = Events::append( null, $id, Staff_Auth::actor_id(), 'call_status', $from, $status, null );
+		if ( is_wp_error( $ev ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $ev;
+		}
 		$wpdb->query( 'COMMIT' );
 		$fresh = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . $wpdb->prefix . 'c24_calls WHERE id = %d', $id ), ARRAY_A );
 		return self::dto( is_array( $fresh ) ? $fresh : $row );

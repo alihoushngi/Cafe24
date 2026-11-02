@@ -152,7 +152,7 @@ final class Orders {
 					throw new \RuntimeException( 'item_insert' );
 				}
 			}
-			Events::append( $order_id, null, null, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'] ) );
+			Events::append_or_throw( $order_id, null, null, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'] ) );
 			$wpdb->query( 'COMMIT' );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -560,7 +560,11 @@ final class Orders {
 			$current = self::get_dto( $order_id );
 			return Http::error( 'version_conflict', __( 'Order version conflict.', 'cafe24' ), 409, array( 'current' => is_wp_error( $current ) ? null : $current ) );
 		}
-		Events::append( $order_id, null, Staff_Auth::actor_id(), 'status_changed', (string) $row['status'], $status, null );
+		$ev = Events::append( $order_id, null, Staff_Auth::actor_id(), 'status_changed', (string) $row['status'], $status, null );
+		if ( is_wp_error( $ev ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $ev;
+		}
 		$wpdb->query( 'COMMIT' );
 		return self::get_dto( $order_id );
 	}
@@ -637,7 +641,11 @@ final class Orders {
 			$wpdb->query( 'ROLLBACK' );
 			return Http::error( 'version_conflict', __( 'Order version conflict.', 'cafe24' ), 409 );
 		}
-		Events::append( $order_id, null, Staff_Auth::actor_id(), 'settled', 'unpaid', 'paid', array( 'method' => $method_ok, 'amount_toman' => (int) $row['total_toman'] ) );
+		$ev = Events::append( $order_id, null, Staff_Auth::actor_id(), 'settled', 'unpaid', 'paid', array( 'method' => $method_ok, 'amount_toman' => (int) $row['total_toman'] ) );
+		if ( is_wp_error( $ev ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $ev;
+		}
 		$wpdb->query( 'COMMIT' );
 		$dto = self::get_dto( $order_id );
 		return is_wp_error( $dto ) ? $dto : array( 'order' => $dto, 'settlement_replay' => false );
