@@ -1,0 +1,43 @@
+import type { InputHTMLAttributes } from "react";
+import { IconClose, IconSearch } from "./icons";
+import { IconButton } from "./IconButton";
+
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: string;
+  clearLabel: string;
+  onClear?: () => void;
+};
+
+export function Search({
+  id = "c24-search",
+  label,
+  clearLabel,
+  value,
+  onClear,
+  ...rest
+}: Props) {
+  const hasValue = String(value ?? "").length > 0;
+
+  return (
+    <div className="c24-field">
+      <label className="c24-field__label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="c24-search">
+        <IconSearch className="c24-search__icon" />
+        <input
+          id={id}
+          className="c24-search__input"
+          type="search"
+          value={value}
+          {...rest}
+        />
+        {hasValue && onClear ? (
+          <IconButton label={clearLabel} onClick={onClear}>
+            <IconClose />
+          </IconButton>
+        ) : null}
+      </div>
+    </div>
+  );
+}

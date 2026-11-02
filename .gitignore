@@ -1,0 +1,49 @@
+# Dependencies and local tooling
+node_modules/
+.frontend-cache/
+.npm/
+.yarn/
+.pnpm-store/
+vendor/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build outputs (rebuilt by npm run build)
+frontend/dist/
+wordpress/cafe24-theme/assets/dist/
+wordpress/cafe24-core/assets/dist/
+dist/*.zip
+
+# WordPress / Docker local state
+.wp-env/
+.docker/
+uploads/
+wp-content/uploads/
+scripts/wp-cli.phar
+
+# Logs and OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Test / coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Generated archives and local database backups
+dist/
+*.sql
+*.sql.gz

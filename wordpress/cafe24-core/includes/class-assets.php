@@ -1,0 +1,169 @@
+<?php
+/**
+ * Admin asset loading from Vite manifest.
+ *
+ * @package Cafe24
+ */
+
+namespace Cafe24;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Loads admin React bundle only on Cafe 24 admin screens.
+ */
+final class Assets {
+	/**
+	 * Hook registration.
+	 */
+	public static function register(): void {
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_admin' ) );
+		add_filter( 'script_loader_tag', array( self::class, 'module_script_tag' ), 100, 3 );
+	}
+
+	/**
+	 * Read plugin Vite manifest.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function manifest(): ?array {
+		$path = CAFE24_CORE_DIR . 'assets/dist/manifest.json';
+		if ( ! is_readable( $path ) ) {
+			return null;
+		}
+
+		$raw = file_get_contents( $path );
+		if ( false === $raw ) {
+			return null;
+		}
+
+		$data = json_decode( $raw, true );
+		return is_array( $data ) ? $data : null;
+	}
+
+	/**
+	 * Resolve admin entry assets.
+	 *
+	 * @return array{js:?string,css:array<int,string>}|null
+	 */
+	public static function admin_assets(): ?array {
+		$manifest = self::manifest();
+		if ( null === $manifest ) {
+			return null;
+		}
+
+		$key = 'src/entries/admin.tsx';
+		if ( ! isset( $manifest[ $key ] ) || ! is_array( $manifest[ $key ] ) ) {
+			return null;
+		}
+
+		$item = $manifest[ $key ];
+		$file = isset( $item['file'] ) && is_string( $item['file'] ) ? $item['file'] : null;
+		$css  = array();
+		if ( isset( $item['css'] ) && is_array( $item['css'] ) ) {
+			foreach ( $item['css'] as $css_file ) {
+				if ( is_string( $css_file ) && '' !== $css_file ) {
+					$css[] = $css_file;
+				}
+			}
+		}
+
+		return array(
+			'js'  => $file,
+			'css' => $css,
+		);
+	}
+
+	/**
+	 * Enqueue admin bundle only on plugin pages.
+	 *
+	 * @param string $hook_suffix Current admin page hook.
+	 */
+	public static function enqueue_admin( string $hook_suffix ): void {
+		if ( 'toplevel_page_cafe24' !== $hook_suffix ) {
+			return;
+		}
+
+		$assets = self::admin_assets();
+		if ( null === $assets || null === $assets['js'] ) {
+			return;
+		}
+
+		$base_uri = CAFE24_CORE_URL . 'assets/dist/';
+		$handle   = 'cafe24-admin';
+
+		foreach ( $assets['css'] as $index => $css_file ) {
+			wp_enqueue_style(
+				$handle . '-css-' . $index,
+				$base_uri . ltrim( $css_file, '/' ),
+				array(),
+				CAFE24_CORE_VERSION
+			);
+		}
+
+		wp_enqueue_script(
+			$handle,
+			$base_uri . ltrim( $assets['js'], '/' ),
+			array(),
+			CAFE24_CORE_VERSION,
+			true
+		);
+
+		$locale = determine_locale();
+		$lang   = ( is_string( $locale ) && 0 === strpos( $locale, 'en' ) ) ? 'en' : 'fa';
+
+		$bootstrap = array(
+			'restUrl'     => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
+			'nonce'       => wp_create_nonce( 'wp_rest' ),
+			'locale'      => $lang,
+			'theme'       => 'system',
+			'brandNameFa' => 'کافه ۲۴',
+			'brandNameEn' => 'Cafe 24',
+			'entry'       => 'admin',
+		);
+
+		$payload = wp_json_encode( $bootstrap );
+		if ( false === $payload ) {
+			return;
+		}
+
+		wp_add_inline_script(
+			$handle,
+			'window.cafe24Bootstrap = ' . $payload . ';',
+			'before'
+		);
+	}
+
+	/**
+	 * Mark Cafe 24 bundles as ES modules.
+	 *
+	 * @param string $tag    Script tag HTML.
+	 * @param string $handle Script handle.
+	 * @param string $src    Script source.
+	 */
+	public static function module_script_tag( string $tag, string $handle, string $src ): string {
+		unset( $src );
+		if ( 0 !== strpos( $handle, 'cafe24-' ) ) {
+			return $tag;
+		}
+
+		return (string) preg_replace_callback(
+			'/<script\b([^>]*)>/i',
+			static function ( array $matches ): string {
+				$attrs = $matches[1];
+				if ( ! preg_match( '/\ssrc=/i', $attrs ) ) {
+					return $matches[0];
+				}
+				if ( preg_match( '/\stype=(["\'])[^"\']*\1/i', $attrs ) ) {
+					$attrs = (string) preg_replace( '/\stype=(["\'])[^"\']*\1/i', ' type="module"', $attrs, 1 );
+				} else {
+					$attrs .= ' type="module"';
+				}
+				return '<script' . $attrs . '>';
+			},
+			$tag
+		);
+	}
+}

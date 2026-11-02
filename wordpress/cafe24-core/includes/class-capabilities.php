@@ -1,0 +1,112 @@
+<?php
+/**
+ * Capability constants and role sync.
+ *
+ * @package Cafe24
+ */
+
+namespace Cafe24;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Versioned, idempotent role/capability installer.
+ */
+final class Capabilities {
+	public const VERSION = 1;
+
+	public const MANAGE_CATALOG     = 'c24_manage_catalog';
+	public const MANAGE_TABLES      = 'c24_manage_tables';
+	public const VIEW_ORDERS        = 'c24_view_orders';
+	public const UPDATE_ORDERS      = 'c24_update_orders';
+	public const HANDLE_CALLS       = 'c24_handle_calls';
+	public const SETTLE_ORDERS      = 'c24_settle_orders';
+	public const VIEW_REPORTS       = 'c24_view_reports';
+	public const MODERATE_REVIEWS   = 'c24_moderate_reviews';
+	public const MANAGE_SETTINGS    = 'c24_manage_settings';
+
+	/**
+	 * All Cafe24 capabilities.
+	 *
+	 * @return list<string>
+	 */
+	public static function all(): array {
+		return array(
+			self::MANAGE_CATALOG,
+			self::MANAGE_TABLES,
+			self::VIEW_ORDERS,
+			self::UPDATE_ORDERS,
+			self::HANDLE_CALLS,
+			self::SETTLE_ORDERS,
+			self::VIEW_REPORTS,
+			self::MODERATE_REVIEWS,
+			self::MANAGE_SETTINGS,
+		);
+	}
+
+	/**
+	 * Waiter-only operational capabilities.
+	 *
+	 * @return list<string>
+	 */
+	public static function waiter(): array {
+		return array(
+			self::VIEW_ORDERS,
+			self::UPDATE_ORDERS,
+			self::HANDLE_CALLS,
+		);
+	}
+
+	/**
+	 * Ensure roles match the current capability version.
+	 */
+	public static function maybe_install(): void {
+		$installed = (int) get_option( 'cafe24_roles_version', 0 );
+		if ( $installed >= self::VERSION ) {
+			return;
+		}
+		self::install();
+	}
+
+	/**
+	 * Install/update roles. Idempotent and non-destructive to unrelated caps.
+	 */
+	public static function install(): void {
+		$admin = get_role( 'administrator' );
+		if ( $admin ) {
+			foreach ( self::all() as $cap ) {
+				$admin->add_cap( $cap );
+			}
+		}
+
+		$waiter = get_role( 'waiter' );
+		if ( ! $waiter ) {
+			add_role(
+				'waiter',
+				__( 'Waiter', 'cafe24' ),
+				array(
+					'read' => true,
+				)
+			);
+			$waiter = get_role( 'waiter' );
+		}
+
+		if ( $waiter ) {
+			if ( ! $waiter->has_cap( 'read' ) ) {
+				$waiter->add_cap( 'read' );
+			}
+			foreach ( self::waiter() as $cap ) {
+				$waiter->add_cap( $cap );
+			}
+			foreach ( self::all() as $cap ) {
+				if ( ! in_array( $cap, self::waiter(), true ) && $waiter->has_cap( $cap ) ) {
+					$waiter->remove_cap( $cap );
+				}
+			}
+		}
+
+		update_option( 'cafe24_roles_version', self::VERSION, true );
+	}
+}

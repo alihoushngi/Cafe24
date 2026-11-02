@@ -1,0 +1,40 @@
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./components.css";
+
+#cafe24-admin-wrap,
+#cafe24-admin-root {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: transparent;
+}
+
+#cafe24-admin-root {
+  min-height: 60vh;
+}
+
+#cafe24-admin-root,
+#cafe24-admin-root *,
+#cafe24-admin-root *::before,
+#cafe24-admin-root *::after {
+  box-sizing: border-box;
+}
+
+#cafe24-admin-root button,
+#cafe24-admin-root input,
+#cafe24-admin-root textarea,
+#cafe24-admin-root select {
+  font: inherit;
+}
+
+#cafe24-admin-root .c24-app {
+  min-height: 60vh;
+  padding-block-start: var(--space-4);
+  padding-inline: 0;
+}
+
+/* Keep dialog/toast portals under admin root styling via document theme vars. */
+dialog.c24-dialog,
+.c24-toast-viewport {
+  font-family: var(--font-sans);
+}

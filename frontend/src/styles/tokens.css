@@ -1,0 +1,90 @@
+:root {
+  --font-sans: "Yekan Bakh", sans-serif;
+
+  --color-bg: #f5f4f7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efedf3;
+  --color-text: #19161f;
+  --color-text-muted: #5a5463;
+  --color-border: #d9d3e2;
+  --color-border-strong: #8f8799;
+  --color-primary: #6d28d9;
+  --color-on-primary: #ffffff;
+  --color-success: #146c42;
+  --color-danger: #a51d30;
+  --color-warning: #835500;
+  --color-focus-ring: #6d28d9;
+  --color-overlay: rgb(25 22 31 / 0.45);
+  --color-skeleton: #e4e0ea;
+  --color-skeleton-shine: #f7f5fa;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
+
+  --shadow-cta: 0 8px 20px rgb(109 40 217 / 0.28);
+  --shadow-sheet: 0 -8px 32px rgb(25 22 31 / 0.12);
+  --shadow-float: 0 4px 16px rgb(25 22 31 / 0.1);
+
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 22px;
+  --font-size-xl: 28px;
+  --font-size-2xl: 36px;
+
+  --line-fa: 1.7;
+  --line-en: 1.55;
+  --line-heading: 1.35;
+
+  --touch-min: 44px;
+  --control-height: 48px;
+  --control-height-lg: 52px;
+
+  --motion-fast: 160ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+[data-theme="dark"] {
+  --color-bg: #121116;
+  --color-surface: #1d1b23;
+  --color-surface-muted: #272430;
+  --color-text: #f7f4fc;
+  --color-text-muted: #c4bdd0;
+  --color-border: #46404f;
+  --color-border-strong: #8b8398;
+  --color-primary: #c4a5ff;
+  --color-on-primary: #201035;
+  --color-success: #7bd9a6;
+  --color-danger: #ff9baa;
+  --color-warning: #eac374;
+  --color-focus-ring: #c4a5ff;
+  --color-overlay: rgb(0 0 0 / 0.62);
+  --color-skeleton: #2e2a38;
+  --color-skeleton-shine: #3a3546;
+  --shadow-cta: 0 8px 22px rgb(196 165 255 / 0.22);
+  --shadow-sheet: 0 -10px 36px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 4px 18px rgb(0 0 0 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+}
