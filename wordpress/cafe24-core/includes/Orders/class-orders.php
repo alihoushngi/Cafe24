@@ -152,11 +152,15 @@ final class Orders {
 					throw new \RuntimeException( 'item_insert' );
 				}
 			}
-			Events::append_or_throw( $order_id, null, null, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'] ) );
+			$event_id = Events::append_or_throw( $order_id, null, null, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'] ) );
 			$wpdb->query( 'COMMIT' );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );
 			return Http::error( 'temporarily_unavailable', __( 'Could not create order.', 'cafe24' ), 503 );
+		}
+
+		if ( isset( $event_id ) && $event_id > 0 ) {
+			\Cafe24\Ops\Push_Delivery::enqueue_for_event( (int) $event_id );
 		}
 
 		$dto = self::get_dto( $order_id );

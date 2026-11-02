@@ -56,6 +56,11 @@ require_once CAFE24_CORE_DIR . 'includes/Ops/class-reviews.php';
 require_once CAFE24_CORE_DIR . 'includes/Ops/class-reports.php';
 require_once CAFE24_CORE_DIR . 'includes/Ops/class-staff-feed.php';
 require_once CAFE24_CORE_DIR . 'includes/Ops/class-push.php';
+require_once CAFE24_CORE_DIR . 'includes/Ops/class-push-endpoint-guard.php';
+require_once CAFE24_CORE_DIR . 'includes/Ops/class-push-delivery.php';
+if ( file_exists( CAFE24_CORE_DIR . 'vendor/autoload.php' ) ) {
+	require_once CAFE24_CORE_DIR . 'vendor/autoload.php';
+}
 require_once CAFE24_CORE_DIR . 'includes/class-plugin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-health.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-config.php';

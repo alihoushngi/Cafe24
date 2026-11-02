@@ -29,13 +29,15 @@ final class Activator {
 		}
 		delete_option( 'cafe24_last_migration_error' );
 		Post_Types::register_types();
+		Ops\Push_Delivery::register();
 		flush_rewrite_rules( false );
 	}
 
 	/**
-	 * Deactivation: keep all data and roles.
+	 * Deactivation: keep all data and roles; clear push cron only.
 	 */
 	public static function deactivate(): void {
+		Ops\Push_Delivery::unschedule();
 		flush_rewrite_rules( false );
 	}
 }

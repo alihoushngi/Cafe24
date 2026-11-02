@@ -106,6 +106,7 @@ final class Calls {
 			return $ev;
 		}
 		$wpdb->query( 'COMMIT' );
+		Push_Delivery::enqueue_for_event( (int) $ev );
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . $wpdb->prefix . 'c24_calls WHERE id = %d', $cid ), ARRAY_A );
 		return array( 'call' => self::dto( is_array( $row ) ? $row : array() ), 'created' => true );
 	}

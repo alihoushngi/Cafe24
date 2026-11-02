@@ -54,5 +54,6 @@ final class Plugin {
 		Rest_Settings::register();
 		Assets::register();
 		Admin_Page::register();
+		Ops\Push_Delivery::register();
 	}
 }

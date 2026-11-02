@@ -4,7 +4,9 @@ node_modules/
 .npm/
 .yarn/
 .pnpm-store/
-vendor/
+/vendor/
+!/wordpress/cafe24-core/vendor/
+!/wordpress/cafe24-core/vendor/**
 
 # Environment and secrets
 .env

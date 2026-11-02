@@ -7,6 +7,7 @@
 
 namespace Cafe24;
 
+use Cafe24\Ops\Push_Delivery;
 use Cafe24\Security\Staff_Auth;
 use Cafe24\Security\Table_Token_Crypto;
 use Cafe24\Support\Http;
@@ -60,6 +61,7 @@ final class Rest_Admin_Status {
 			'sodium_available'    => function_exists( 'sodium_crypto_secretbox' ),
 			'table_token_key_set' => Table_Token_Crypto::is_ready(),
 			'actor_user_id'       => Staff_Auth::actor_id(),
+			'push'                => Push_Delivery::health(),
 		);
 
 		return Http::success( $data );
