@@ -23,16 +23,33 @@ sh scripts/check-orders.sh || FAIL=1
 echo "==> ops"
 sh scripts/check-ops.sh || FAIL=1
 
+echo "==> events"
+sh scripts/check-events.sh || FAIL=1
+
+echo "==> reports"
+sh scripts/check-reports.sh || FAIL=1
+
+echo "==> push"
+sh scripts/check-push.sh || FAIL=1
+
+echo "==> pwa"
+sh scripts/check-pwa.sh || FAIL=1
+
 echo "==> secret patterns in tracked source (heuristic)"
 # Fail if obvious private key material is committed under wordpress/
-if git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY' -- wordpress frontend scripts docs 2>/dev/null | grep -v 'example\|placeholder\|docs/secrets' ; then
+# Exclude third-party vendor; scan first-party sources only.
+if git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY' -- wordpress frontend scripts docs \
+  ':(exclude)wordpress/cafe24-core/vendor/**' 2>/dev/null \
+  | grep -v 'example\|placeholder\|docs/secrets' ; then
   echo "FAIL: private key material found" >&2
   FAIL=1
 else
   echo "OK: no private key blocks in scanned paths"
 fi
 
-if git grep -nE 'CAFE24_TABLE_TOKEN_KEY\s*=\s*['\''\"][^'\''\"]{8,}' -- wordpress 2>/dev/null | grep -v 'example\|placeholder\|\.md' ; then
+if git grep -nE 'CAFE24_TABLE_TOKEN_KEY\s*=\s*['\''\"][^'\''\"]{8,}' -- wordpress \
+  ':(exclude)wordpress/cafe24-core/vendor/**' 2>/dev/null \
+  | grep -v 'example\|placeholder\|\.md' ; then
   echo "FAIL: hard-coded table token key assignment" >&2
   FAIL=1
 else

@@ -19,7 +19,8 @@ map_container_path() {
 }
 
 FILES="$(
-  cd "$ROOT" && find wordpress/cafe24-core wordpress/cafe24-theme -type f -name '*.php' | sort
+  cd "$ROOT" && find wordpress/cafe24-core wordpress/cafe24-theme -type f -name '*.php' \
+    ! -path 'wordpress/cafe24-core/vendor/*' | sort
 )"
 
 echo "PHP syntax check…"
