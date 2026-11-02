@@ -109,6 +109,21 @@ export function createOrder(
   }, { csrf });
 }
 
+export function fetchOrderByKey(key: string) {
+  return apiFetch<Envelope<Record<string, unknown>>>(
+    `orders/by-key/${encodeURIComponent(key)}`,
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+export function fetchMyOrders(params: URLSearchParams = new URLSearchParams()) {
+  const q = params.toString();
+  return apiFetch<Envelope<Record<string, unknown>[]>>(
+    q ? `orders?${q}` : "orders",
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export function staffGet<T>(path: string) {
   return apiFetch<Envelope<T>>(path, { headers: staffHeaders() }, { staff: true });
 }

@@ -4,7 +4,7 @@
 
 | تسک | پرامپت | پوشش بازبینی | پیش‌نیاز | وضعیت |
 |---|---|---|---|---|
-| F01 | [سبد، ارسال بدون تکرار و مسیرهای مشتری](prompts/F01-customer-order-recovery.md) | R01، R09، R10، بخش مشتری R13 | ندارد | Todo |
+| F01 | [سبد، ارسال بدون تکرار و مسیرهای مشتری](prompts/F01-customer-order-recovery.md) | R01، R09، R10، بخش مشتری R13 | ندارد | Done |
 | F02 | [تراکنش رویداد و feed بدون گم‌شدن](prompts/F02-atomic-events-feed.md) | R07، R15 | F01 | Todo |
 | F03 | [پنل عملیاتی و تاریخچه کامل گارسون](prompts/F03-staff-workflows.md) | R02، بخش گارسون R13 | F02 | Todo |
 | F04 | [مدیریت واقعی محصول، تصویر و دسته](prompts/F04-catalog-admin.md) | R03، R04 | F03 | Todo |
