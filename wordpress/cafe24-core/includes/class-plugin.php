@@ -52,6 +52,7 @@ final class Plugin {
 		Rest_Orders::register();
 		Rest_Ops::register();
 		Rest_Settings::register();
+		Rest_Pwa::register();
 		Assets::register();
 		Admin_Page::register();
 		Ops\Push_Delivery::register();

@@ -11,6 +11,9 @@ interface Cafe24Bootstrap {
   themeUrl?: string;
   manifestUrl?: string;
   homeUrl?: string;
+  staffUrl?: string;
+  swUrl?: string;
+  swScope?: string;
   pluginActive?: boolean;
 }
 

@@ -20,9 +20,11 @@ export function pushPermissionState(): PushUiState {
 export async function registerCafe24ServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    const base = window.cafe24Bootstrap?.themeUrl ?? "";
-    const swUrl = base ? `${base.replace(/\/$/, "")}/assets/sw.js` : "/wp-content/themes/cafe24-theme/assets/sw.js";
-    return await navigator.serviceWorker.register(swUrl, { scope: "./" });
+    const swUrl =
+      window.cafe24Bootstrap?.swUrl ||
+      `${window.cafe24Bootstrap?.restUrl ?? "/wp-json/cafe24/v1/"}pwa/sw.js`;
+    const scope = window.cafe24Bootstrap?.swScope || window.cafe24Bootstrap?.homeUrl || "/";
+    return await navigator.serviceWorker.register(swUrl, { scope });
   } catch {
     return null;
   }

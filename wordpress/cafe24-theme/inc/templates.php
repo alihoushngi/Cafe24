@@ -55,7 +55,10 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 		'entry'        => $entry,
 		'pluginActive' => cafe24_theme_plugin_active(),
 		'homeUrl'      => home_url( '/' ),
+		'staffUrl'     => home_url( '/staff/' ),
 		'themeUrl'     => CAFE24_THEME_URI,
-		'manifestUrl'  => CAFE24_THEME_URI . '/assets/dist/manifest.webmanifest',
+		'manifestUrl'  => rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ),
+		'swUrl'        => rest_url( 'cafe24/v1/pwa/sw.js' ),
+		'swScope'      => trailingslashit( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?: '/' ) ),
 	);
 }
