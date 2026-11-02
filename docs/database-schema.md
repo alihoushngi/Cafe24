@@ -9,10 +9,34 @@ Timestamps are **UTC** `DATETIME`. Money columns are **unsigned integer toman**.
 
 | Storage | Name | Notes |
 |---|---|---|
-| CPT | `c24_product` | Caps mapped to `c24_manage_catalog`; no public UI/REST yet |
+| CPT | `c24_product` | Caps → `c24_manage_catalog`; REST under `cafe24/v1` (task 04) |
 | Taxonomy | `c24_category` | Hierarchical; same capability |
 
-Product bilingual fields live in post/term meta (implemented in later catalog tasks).
+### Product meta
+
+| Key | Purpose |
+|---|---|
+| post_title | `name_fa` |
+| `_c24_name_en` | optional English name |
+| `_c24_description_fa` / `_c24_description_en` | plain text |
+| `_c24_price_toman` | integer toman; **0 allowed**; absent when unset (draft) |
+| `_c24_available` | `1`/`0` |
+| `_c24_sort_order` | int |
+| `_c24_primary_category_id` | must be one of assigned terms |
+| `_c24_gallery_ids` | JSON array of attachment ids (max 8) |
+| `_c24_search_norm` | normalized search blob |
+| featured image | primary image attachment |
+
+### Category term meta
+
+| Key | Purpose |
+|---|---|
+| term name | `name_fa` |
+| `_c24_name_en`, `_c24_description_fa`, `_c24_description_en` | bilingual |
+| `_c24_active` | `1`/`0` (inactive parent hides whole path publicly) |
+| `_c24_sort_order` | int |
+
+See `docs/catalog-api.md` for REST DTO and primary-category public behavior.
 
 ## Operational tables
 

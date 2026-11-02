@@ -41,9 +41,12 @@ final class Plugin {
 		Migrator::maybe_migrate();
 
 		Post_Types::register();
+		Catalog\Hooks::register();
 		Rest_Health::register();
 		Rest_Config::register();
 		Rest_Admin_Status::register();
+		Rest_Catalog_Public::register();
+		Rest_Catalog_Admin::register();
 		Assets::register();
 		Admin_Page::register();
 	}

@@ -31,6 +31,16 @@ Migration در activation و `plugins_loaded` (versioned) اجرا می‌شود
 
 کلید QR: `docs/secrets-and-keys.md` — schema: `docs/database-schema.md`.
 
+## Catalog (task 04)
+
+```bash
+sh scripts/check-catalog.sh
+sh scripts/seed-catalog.sh          # opt-in demo data
+sh scripts/seed-catalog.sh --cleanup
+```
+
+قرارداد: `docs/catalog-api.md`.
+
 ## داده نمونه
 
 در این مرحله seed خودکار وجود ندارد. seed فقط در تسک‌های بعدی و به‌صورت opt-in اضافه می‌شود.

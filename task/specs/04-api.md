@@ -4,9 +4,9 @@ Base از rest_url('cafe24/v1/') ساخته شود؛ /wp-json hardcode نشود 
 
 ## public و guest
 - GET /config: brand_name_fa/en، open، currency='TOMAN'، timezone، supported_locales، catalog_revision، قابلیت‌های عمومی. بدون secret/کلید/nonce کارمند.
-- GET /categories: id، parent_id، name_fa/en، description_fa/en، sort_order؛ فقط مسیرهای فعال.
-- GET /products?category_id=&search=&page=&per_page=: id، name_fa/en، description_fa/en، price_toman، available، categories، primary_category_id، image {url,alt,width,height} nullable، gallery[]، sort_order. descendant فعال و جست‌وجوی هر دو زبان؛ normalize ی/ي و ک/ك و ارقام فقط برای جست‌وجو، اصل محتوا حفظ شود.
-- GET /products/{id}: همان shape، unpublished برابر 404.
+- GET /categories: id، parent_id (null ریشه)، name_fa، name_en/description_* برابر null وقتی خالی (بدون ترجمه جعلی)، sort_order؛ فقط مسیرهای فعال. cache کوتاه + revision.
+- GET /products?category_id=&search=&page=&per_page=&sort=: id، name_fa، name_en|null، description_fa|en|null، price_toman (integer؛ صفر مجاز)، available، categories (فقط idهای با مسیر فعال)، primary_category_id (مقدار ذخیره‌شده حتی اگر مسیرش غیرفعال باشد — بازنویسی پنهان ممنوع)، image {url,alt,width,height}|null، gallery[]، sort_order. descendant فعال؛ جست‌وجوی FA/EN با normalize ی/ي و ک/ك و ارقام فقط برای match. sort allowlist=`sort_order`. ترتیب پایدار sort_order سپس id.
+- GET /products/{id}: همان shape، unpublished/خارج از نمایش عمومی برابر 404.
 - POST /sessions/exchange: `{table_token}`؛ بعد اعتبارسنجی cookie صادر کند، پاسخ `{table:{id,label},expires_at,csrf_token}`. ایجاد نشست داده حساس است؛ origin/rate limit و no-store. در نشست معتبر همان میز reuse و در میز متفاوت exchange بدون تأیید کلاینت نکن؛ کد table_change_requires_confirmation و درخواست مجدد با confirm_table_change=true. سرور هم نشست قبلی را revoke کند.
 - GET /session: نشست فعلی یا data:null در حالت بدون نشست، csrf token فقط برای نشست معتبر. نشست منقضی به‌وضوح expired؛ بدون ساخت خودکار نشست.
 - POST /orders با header Idempotency-Key UUID و X-Cafe24-CSRF: `{items:[{product_id,quantity,expected_unit_price_toman,note?}],note?}`. ۲۰۱ برای جدید و ۲۰۰ برای replay. خروجی order DTO با اقلام snapshot، وضعیت، مبلغ، زمان، code، table label؛ بدون secret. قیمت conflict با 409 و changes؛ هیچ سفارش ناقص.
@@ -26,8 +26,8 @@ Base از rest_url('cafe24/v1/') ساخته شود؛ /wp-json hardcode نشود 
 - GET /staff/push-config: فقط public VAPID key و enabled؛ private key هرگز.
 
 ## admin — همان احراز هویت با capability متناظر
-- GET/POST /admin/products؛ GET/PATCH/DELETE /admin/products/{id}. DELETE به معنی trash/archive؛ سفارش‌های قدیمی حفظ. payload فیلدهای محصول طبق spec؛ media فقط attachment معتبر و مجاز، نه URL آپلود دلخواه. pagination/search/include_inactive.
-- GET/POST /admin/categories؛ PATCH/DELETE /admin/categories/{id}. منع چرخه، حذف دسته دارای فرزند/محصول با 409 و توضیح نیاز به انتقال؛ حذف cascade پنهانی ممنوع.
+- GET/POST /admin/products؛ GET/PATCH/DELETE /admin/products/{id}. فیلتر: status=draft|publish|trash|any، category_id، available، search، page، per_page. DELETE=trash (تکرار امن). media فقط attachment تصویری؛ حذف از گالری فایل Media را پاک نمی‌کند. no-store.
+- GET/POST /admin/categories؛ GET/PATCH/DELETE /admin/categories/{id}. فیلتر active/search/pagination. منع چرخه/parent خودی؛ حذف دارای فرزند یا محصول (حتی draft/trash) با 409 code=`conflict`؛ cascade پنهانی ممنوع. غیرفعال‌کردن ≠ حذف.
 - GET/POST /admin/tables؛ PATCH /admin/tables/{id} برای label/active؛ POST /admin/tables/{id}/rotate-token و /revoke-sessions؛ GET /admin/tables/{id}/qr-payload برای URL چاپ مجدد با no-store و audit. DELETE میز تاریخی archive؛ شناسه دوباره استفاده نشود.
 - GET /admin/tables/{id}/sessions: نشست‌های فعال با زمان، بدون secret؛ POST /admin/sessions/{id}/revoke.
 - GET /admin/orders و /admin/orders/{id}: filters از/to/table/status/payment_status؛ pagination. status تغییر از همان سرویس staff با capability.

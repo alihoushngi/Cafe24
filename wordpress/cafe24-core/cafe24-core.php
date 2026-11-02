@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cafe 24 Core
  * Description: Core data, REST API, roles, and admin for Cafe 24. Keep enabled when switching themes.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Cafe 24
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CAFE24_CORE_VERSION', '0.3.0' );
+define( 'CAFE24_CORE_VERSION', '0.4.0' );
 define( 'CAFE24_CORE_FILE', __FILE__ );
 define( 'CAFE24_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CAFE24_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -35,10 +35,22 @@ require_once CAFE24_CORE_DIR . 'includes/Security/class-staff-auth.php';
 require_once CAFE24_CORE_DIR . 'includes/Security/class-guest-session.php';
 require_once CAFE24_CORE_DIR . 'includes/Security/class-rate-limiter.php';
 require_once CAFE24_CORE_DIR . 'includes/Security/class-table-token-crypto.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-meta.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-limits.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-plain-text.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-media.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-revision.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-dto.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-hooks.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-categories.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-products.php';
+require_once CAFE24_CORE_DIR . 'includes/Catalog/class-seed.php';
 require_once CAFE24_CORE_DIR . 'includes/class-plugin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-health.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-config.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-admin-status.php';
+require_once CAFE24_CORE_DIR . 'includes/class-rest-catalog-public.php';
+require_once CAFE24_CORE_DIR . 'includes/class-rest-catalog-admin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-assets.php';
 require_once CAFE24_CORE_DIR . 'admin/class-admin-page.php';
 

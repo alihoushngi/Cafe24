@@ -66,14 +66,16 @@ npm --prefix frontend run lint
 npm --prefix frontend run dev        # فقط UI؛ API باید از origin وردپرس باشد
 ```
 
-بررسی PHP و schema/auth:
+بررسی PHP، schema/auth و catalog:
 
 ```bash
 sh scripts/check-php.sh
 sh scripts/check-schema-auth.sh
+sh scripts/check-catalog.sh
+sh scripts/seed-catalog.sh
 ```
 
-کلید QR: `docs/secrets-and-keys.md` — schema: `docs/database-schema.md`
+کلید QR: `docs/secrets-and-keys.md` — schema: `docs/database-schema.md` — catalog: `docs/catalog-api.md`
 
 ## فونت
 
