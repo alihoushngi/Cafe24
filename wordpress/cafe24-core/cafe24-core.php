@@ -66,6 +66,7 @@ require_once CAFE24_CORE_DIR . 'includes/class-rest-sessions.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-tables-admin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-orders.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-ops.php';
+require_once CAFE24_CORE_DIR . 'includes/class-rest-settings.php';
 require_once CAFE24_CORE_DIR . 'includes/class-assets.php';
 require_once CAFE24_CORE_DIR . 'admin/class-admin-page.php';
 

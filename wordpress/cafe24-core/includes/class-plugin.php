@@ -51,6 +51,7 @@ final class Plugin {
 		Rest_Tables_Admin::register();
 		Rest_Orders::register();
 		Rest_Ops::register();
+		Rest_Settings::register();
 		Assets::register();
 		Admin_Page::register();
 	}
