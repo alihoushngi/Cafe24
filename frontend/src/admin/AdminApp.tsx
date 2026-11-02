@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { AppChrome } from "@/app/AppChrome";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatPriceToman } from "@/locale/format";
+import { formatDateTime, formatPriceToman } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useToast } from "@/ui/Toast";
 import { Input } from "@/ui/Input";
+import { Dialog } from "@/ui/Dialog";
 import { staffGet, staffMutate, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
 import { CatalogPanel } from "./CatalogPanel";
@@ -28,8 +29,40 @@ type AdminOrder = {
   payment_status: string;
   total_toman: number;
   version: number;
+  table_id?: number;
+  table_label?: string;
   table_label_snapshot?: string;
+  note?: string | null;
+  created_at?: string;
+  items?: Array<{
+    name_fa: string;
+    name_en: string | null;
+    quantity: number;
+    note: string | null;
+    unit_price_toman: number;
+    line_total_toman: number;
+  }>;
+  events?: Array<{
+    id: number;
+    type: string;
+    from_state: string | null;
+    to_state: string | null;
+    created_at: string;
+  }>;
 };
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function orderTableLabel(o: AdminOrder): string {
+  return o.table_label || o.table_label_snapshot || "—";
+}
 
 type AdminTable = {
   id: number;
@@ -44,7 +77,10 @@ type ReviewRow = {
   body: string | null;
   status: string;
   created_at: string;
+  table_label?: string | null;
 };
+
+type SettleMethod = "cash" | "card_terminal" | "other";
 
 export function AdminApp() {
   const { locale, t } = useLocale();
@@ -62,6 +98,15 @@ export function AdminApp() {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [newTableLabel, setNewTableLabel] = useState("");
   const [busy, setBusy] = useState(false);
+  const [settleTarget, setSettleTarget] = useState<AdminOrder | null>(null);
+  const [settleMethod, setSettleMethod] = useState<SettleMethod>("cash");
+  const [rotateTarget, setRotateTarget] = useState<AdminTable | null>(null);
+  const [orderDetail, setOrderDetail] = useState<AdminOrder | null>(null);
+  const [orderPage, setOrderPage] = useState(1);
+  const [orderStatus, setOrderStatus] = useState("");
+  const [orderTableId, setOrderTableId] = useState("");
+  const [orderFrom, setOrderFrom] = useState("");
+  const [orderTo, setOrderTo] = useState("");
   const [reportFrom, setReportFrom] = useState(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -88,7 +133,12 @@ export function AdminApp() {
         const res = await staffGet<AdminTable[]>("admin/tables?per_page=100");
         setTables(Array.isArray(res.data) ? res.data : []);
       } else if (tab === "orders") {
-        const res = await staffGet<AdminOrder[]>("admin/orders?per_page=50");
+        const q = new URLSearchParams({ per_page: "20", page: String(orderPage) });
+        if (orderStatus) q.set("status", orderStatus);
+        if (orderTableId) q.set("table_id", orderTableId);
+        if (orderFrom) q.set("from", orderFrom);
+        if (orderTo) q.set("to", orderTo);
+        const res = await staffGet<AdminOrder[]>(`admin/orders?${q}`);
         setOrders(Array.isArray(res.data) ? res.data : []);
       } else if (tab === "reviews") {
         const res = await staffGet<ReviewRow[]>("admin/reviews?per_page=50");
@@ -103,7 +153,7 @@ export function AdminApp() {
     } finally {
       setLoading(false);
     }
-  }, [tab, reportFrom, reportTo]);
+  }, [tab, reportFrom, reportTo, orderPage, orderStatus, orderTableId, orderFrom, orderTo]);
 
   useEffect(() => {
     void loadTab();
@@ -125,11 +175,47 @@ export function AdminApp() {
     }
   }
 
-  async function rotateTable(id: number) {
+  async function confirmRotate() {
+    if (!rotateTarget) return;
     setBusy(true);
     try {
-      await staffMutate(`admin/tables/${id}/rotate-token`, "POST", {});
-      pushToast(locale === "fa" ? "توکن QR چرخید" : "QR token rotated", "success");
+      // rotate_token also revokes sessions server-side
+      await staffMutate(`admin/tables/${rotateTarget.id}/rotate-token`, "POST", {});
+      pushToast(
+        locale === "fa"
+          ? "توکن چرخید و نشست‌ها باطل شدند"
+          : "Token rotated and sessions revoked",
+        "success",
+      );
+      setRotateTarget(null);
+      await loadTab();
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archiveTable(id: number) {
+    setBusy(true);
+    try {
+      await staffMutate(`admin/tables/${id}`, "DELETE", {});
+      pushToast(locale === "fa" ? "میز بایگانی شد" : "Table archived", "success");
+      await loadTab();
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openOrderDetail(id: number) {
+    setBusy(true);
+    try {
+      const res = await staffGet<AdminOrder>(`admin/orders/${id}`);
+      setOrderDetail(res.data);
     } catch (e) {
       const err = e as ApiError;
       pushToast(err.message || err.code, "danger");
@@ -152,22 +238,27 @@ export function AdminApp() {
         }</body></html>`,
       );
       const res = await staffGet<{ url: string; label: string }>(`admin/tables/${id}/qr-payload`);
-      const url = res.data.url;
-      const label = res.data.label;
-      const dataUrl = await QRCode.toDataURL(url, { width: 280, margin: 4, errorCorrectionLevel: "M" });
+      const url = escapeHtml(res.data.url);
+      const label = escapeHtml(res.data.label);
+      const dataUrl = await QRCode.toDataURL(res.data.url, {
+        width: 280,
+        margin: 4,
+        errorCorrectionLevel: "M",
+      });
       const title = locale === "fa" ? "چاپ QR میز" : "Print table QR";
       const hint =
         locale === "fa"
           ? "این برگه فقط برای چاپ کارکنان است. توکن را در کانال عمومی نفرستید."
           : "Staff print sheet only. Do not share the token on public channels.";
       w.document.open();
-      w.document.write(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"/><title>${title} ${label}</title>
+      w.document.write(`<!doctype html><html lang="${locale}" dir="${locale === "fa" ? "rtl" : "ltr"}"><head><meta charset="utf-8"/><title>${escapeHtml(title)} ${label}</title>
 <style>
 @font-face{font-family:"Yekan Bakh";src:local("Yekan Bakh")}
 body{font-family:"Yekan Bakh",Tahoma,sans-serif;padding:24px;text-align:center;color:#111}
 img{width:280px;height:280px}
 .url{word-break:break-all;font-size:11px;margin-top:12px;max-width:36rem;margin-inline:auto}
 @media print{button{display:none}}
+@page{size:A4;margin:16mm}
 </style></head><body>
 <h1>${label}</h1>
 <p>${locale === "fa" ? "اسکن برای منوی میز" : "Scan for table menu"}</p>
@@ -188,14 +279,16 @@ img{width:280px;height:280px}
     }
   }
 
-  async function settleOrder(o: AdminOrder) {
+  async function confirmSettle() {
+    if (!settleTarget) return;
     setBusy(true);
     try {
-      await staffMutate(`admin/orders/${o.id}/settle`, "POST", {
-        method: "cash",
-        version: o.version,
+      await staffMutate(`admin/orders/${settleTarget.id}/settle`, "POST", {
+        method: settleMethod,
+        version: settleTarget.version,
       });
       pushToast(locale === "fa" ? "تسویه شد" : "Settled", "success");
+      setSettleTarget(null);
       await loadTab();
     } catch (e) {
       const err = e as ApiError;
@@ -296,7 +389,7 @@ img{width:280px;height:280px}
               </p>
               <p>
                 <strong>{locale === "fa" ? "تعداد تسویه" : "Settlements"}:</strong>{" "}
-                {String(summary.settlement_count ?? summary.count ?? "—")}
+                {String(summary.settled_count ?? summary.settlement_count ?? "—")}
               </p>
             </div>
           ) : (
@@ -357,9 +450,14 @@ img{width:280px;height:280px}
                       <Button variant="secondary" onClick={() => void printQr(tbl.id)}>
                         {locale === "fa" ? "چاپ QR" : "Print QR"}
                       </Button>
-                      <Button variant="ghost" onClick={() => void rotateTable(tbl.id)}>
+                      <Button variant="ghost" onClick={() => setRotateTarget(tbl)}>
                         {locale === "fa" ? "چرخش توکن" : "Rotate"}
                       </Button>
+                      {tbl.active ? (
+                        <Button variant="danger" loading={busy} onClick={() => void archiveTable(tbl.id)}>
+                          {locale === "fa" ? "بایگانی" : "Archive"}
+                        </Button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -371,6 +469,50 @@ img{width:280px;height:280px}
 
       {!loading && !error && tab === "orders" ? (
         <section className="c24-stack">
+          <div className="c24-row">
+            <label className="c24-field">
+              <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
+              <select
+                className="c24-input"
+                value={orderStatus}
+                onChange={(e) => {
+                  setOrderPage(1);
+                  setOrderStatus(e.target.value);
+                }}
+              >
+                <option value="">{locale === "fa" ? "همه" : "All"}</option>
+                <option value="submitted">submitted</option>
+                <option value="accepted">accepted</option>
+                <option value="preparing">preparing</option>
+                <option value="served">served</option>
+                <option value="cancelled">cancelled</option>
+              </select>
+            </label>
+            <Input
+              label={locale === "fa" ? "شناسه میز" : "Table id"}
+              value={orderTableId}
+              onChange={(e) => {
+                setOrderPage(1);
+                setOrderTableId(e.target.value);
+              }}
+            />
+            <Input
+              label={locale === "fa" ? "از (ISO)" : "From (ISO)"}
+              value={orderFrom}
+              onChange={(e) => {
+                setOrderPage(1);
+                setOrderFrom(e.target.value);
+              }}
+            />
+            <Input
+              label={locale === "fa" ? "تا (ISO)" : "To (ISO)"}
+              value={orderTo}
+              onChange={(e) => {
+                setOrderPage(1);
+                setOrderTo(e.target.value);
+              }}
+            />
+          </div>
           {orders.length === 0 ? (
             <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
           ) : (
@@ -387,16 +529,29 @@ img{width:280px;height:280px}
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id}>
-                    <td>{o.public_code}</td>
-                    <td>{o.table_label_snapshot ?? "—"}</td>
+                    <td>
+                      <button type="button" className="c24-linkish" onClick={() => void openOrderDetail(o.id)}>
+                        {o.public_code}
+                      </button>
+                    </td>
+                    <td>{orderTableLabel(o)}</td>
                     <td>
                       {o.status} / {o.payment_status}
                     </td>
                     <td>{formatPriceToman(locale, o.total_toman)}</td>
-                    <td>
+                    <td className="c24-row">
+                      <Button variant="secondary" onClick={() => void openOrderDetail(o.id)}>
+                        {locale === "fa" ? "جزئیات" : "Detail"}
+                      </Button>
                       {o.status === "served" && o.payment_status === "unpaid" ? (
-                        <Button loading={busy} onClick={() => void settleOrder(o)}>
-                          {locale === "fa" ? "تسویه نقدی" : "Settle cash"}
+                        <Button
+                          loading={busy}
+                          onClick={() => {
+                            setSettleMethod("cash");
+                            setSettleTarget(o);
+                          }}
+                        >
+                          {locale === "fa" ? "تسویه" : "Settle"}
                         </Button>
                       ) : null}
                     </td>
@@ -405,6 +560,21 @@ img{width:280px;height:280px}
               </tbody>
             </table>
           )}
+          <div className="c24-row">
+            <Button
+              variant="secondary"
+              disabled={orderPage <= 1}
+              onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
+            >
+              {locale === "fa" ? "قبلی" : "Prev"}
+            </Button>
+            <span className="c24-muted">
+              {locale === "fa" ? `صفحه ${orderPage}` : `Page ${orderPage}`}
+            </span>
+            <Button variant="secondary" onClick={() => setOrderPage((p) => p + 1)}>
+              {locale === "fa" ? "بعدی" : "Next"}
+            </Button>
+          </div>
         </section>
       ) : null}
 
@@ -418,7 +588,10 @@ img{width:280px;height:280px}
                 <li key={r.id} className="c24-cart-row">
                   <div>
                     <strong>{r.rating}/5</strong>
-                    <p className="c24-muted">{r.status}</p>
+                    <p className="c24-muted">
+                      {r.table_label || "—"} ·{" "}
+                      {formatDateTime(locale, new Date(r.created_at))} · {r.status}
+                    </p>
                     <p>{r.body || "—"}</p>
                   </div>
                   <div className="c24-row">
@@ -461,6 +634,145 @@ img{width:280px;height:280px}
           </Button>
         </section>
       ) : null}
+
+      <Dialog
+        open={Boolean(settleTarget)}
+        title={locale === "fa" ? "ثبت تسویه حضوری" : "Record in-hall settlement"}
+        closeLabel={t("close")}
+        onClose={() => setSettleTarget(null)}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setSettleTarget(null)}>
+              {locale === "fa" ? "لغو" : "Cancel"}
+            </Button>
+            <Button loading={busy} onClick={() => void confirmSettle()}>
+              {locale === "fa" ? "دریافت حضوری ثبت شود" : "Confirm in-person receipt"}
+            </Button>
+          </>
+        }
+      >
+        {settleTarget ? (
+          <div className="c24-stack">
+            <p>
+              <strong>{settleTarget.public_code}</strong> · {orderTableLabel(settleTarget)}
+            </p>
+            <p>
+              {locale === "fa" ? "مبلغ قطعی (غیرقابل ویرایش):" : "Exact amount (read-only):"}{" "}
+              <strong>{formatPriceToman(locale, settleTarget.total_toman)}</strong>
+            </p>
+            <fieldset className="c24-stack">
+              <legend>{locale === "fa" ? "روش پرداخت" : "Payment method"}</legend>
+              {(
+                [
+                  ["cash", locale === "fa" ? "نقد" : "Cash"],
+                  ["card_terminal", locale === "fa" ? "کارت‌خوان" : "Card terminal"],
+                  ["other", locale === "fa" ? "سایر" : "Other"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="c24-row">
+                  <input
+                    type="radio"
+                    name="settle-method"
+                    checked={settleMethod === value}
+                    onChange={() => setSettleMethod(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(rotateTarget)}
+        title={locale === "fa" ? "چرخش توکن QR" : "Rotate QR token"}
+        closeLabel={t("close")}
+        onClose={() => setRotateTarget(null)}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setRotateTarget(null)}>
+              {locale === "fa" ? "لغو" : "Cancel"}
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void confirmRotate()}>
+              {locale === "fa" ? "تأیید چرخش و ابطال نشست‌ها" : "Confirm rotate & revoke"}
+            </Button>
+          </>
+        }
+      >
+        {rotateTarget ? (
+          <p>
+            {locale === "fa"
+              ? `میز «${rotateTarget.label}»: QR قبلی بی‌اعتبار می‌شود و همه نشست‌های فعال این میز باطل می‌شوند. برگه‌های چاپی قدیمی دیگر کار نمی‌کنند.`
+              : `Table “${rotateTarget.label}”: the previous QR becomes invalid and all active sessions for this table are revoked. Old printed sheets will stop working.`}
+          </p>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(orderDetail)}
+        title={
+          orderDetail
+            ? `${orderDetail.public_code} · ${orderTableLabel(orderDetail)}`
+            : locale === "fa"
+              ? "جزئیات سفارش"
+              : "Order detail"
+        }
+        closeLabel={t("close")}
+        onClose={() => setOrderDetail(null)}
+        variant="sheet"
+        actions={
+          orderDetail && orderDetail.status === "served" && orderDetail.payment_status === "unpaid" ? (
+            <Button
+              onClick={() => {
+                setSettleMethod("cash");
+                setSettleTarget(orderDetail);
+              }}
+            >
+              {locale === "fa" ? "تسویه" : "Settle"}
+            </Button>
+          ) : null
+        }
+      >
+        {orderDetail ? (
+          <div className="c24-stack">
+            <p className="c24-muted">
+              {orderDetail.status} / {orderDetail.payment_status} ·{" "}
+              {formatPriceToman(locale, orderDetail.total_toman)}
+              {orderDetail.created_at
+                ? ` · ${formatDateTime(locale, new Date(orderDetail.created_at))}`
+                : ""}
+            </p>
+            {orderDetail.note ? (
+              <p>
+                {locale === "fa" ? "یادداشت:" : "Note:"} {orderDetail.note}
+              </p>
+            ) : null}
+            <ul className="c24-cart-list">
+              {(orderDetail.items ?? []).map((it, idx) => (
+                <li key={`${it.name_fa}-${idx}`} className="c24-cart-row">
+                  <div>
+                    <strong>{locale === "fa" ? it.name_fa : it.name_en || it.name_fa}</strong>
+                    <p className="c24-muted">
+                      ×{it.quantity} · {formatPriceToman(locale, it.line_total_toman)}
+                    </p>
+                    {it.note ? <p>{it.note}</p> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <h3 className="c24-section-title">{locale === "fa" ? "جدول زمانی" : "Timeline"}</h3>
+            <ul className="c24-cart-list">
+              {(orderDetail.events ?? []).map((ev) => (
+                <li key={ev.id} className="c24-muted">
+                  {ev.type}: {ev.from_state ?? "—"} → {ev.to_state ?? "—"} ·{" "}
+                  {formatDateTime(locale, new Date(ev.created_at))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </Dialog>
     </AppChrome>
   );
 }

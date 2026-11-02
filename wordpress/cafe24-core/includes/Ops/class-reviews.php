@@ -222,10 +222,25 @@ final class Reviews {
 	 * @return array<string, mixed>
 	 */
 	private static function dto_admin( array $row ): array {
+		global $wpdb;
+		$table_label = null;
+		$tid         = (int) $row['table_id'];
+		if ( $tid > 0 ) {
+			$label = $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT label FROM ' . $wpdb->prefix . 'c24_tables WHERE id = %d',
+					$tid
+				)
+			);
+			if ( is_string( $label ) && '' !== $label ) {
+				$table_label = $label;
+			}
+		}
 		return array(
 			'id'           => (int) $row['id'],
 			'session_id'   => (int) $row['session_id'],
-			'table_id'     => (int) $row['table_id'],
+			'table_id'     => $tid,
+			'table_label'  => $table_label,
 			'rating'       => (int) $row['rating'],
 			'body'         => null === $row['body'] || '' === $row['body'] ? null : (string) $row['body'],
 			'display_name' => null === $row['display_name'] || '' === $row['display_name'] ? null : (string) $row['display_name'],
