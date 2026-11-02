@@ -115,6 +115,7 @@ final class Rest_Ops {
 		register_rest_route( 'cafe24/v1', '/admin/reports/summary', array( 'methods' => 'GET', 'callback' => array( self::class, 'report_summary' ), 'permission_callback' => $reports ) );
 		register_rest_route( 'cafe24/v1', '/admin/reports/products', array( 'methods' => 'GET', 'callback' => array( self::class, 'report_products' ), 'permission_callback' => $reports ) );
 		register_rest_route( 'cafe24/v1', '/admin/reports/hourly', array( 'methods' => 'GET', 'callback' => array( self::class, 'report_hourly' ), 'permission_callback' => $reports ) );
+		register_rest_route( 'cafe24/v1', '/admin/reports/export', array( 'methods' => 'GET', 'callback' => array( self::class, 'report_export' ), 'permission_callback' => $reports ) );
 
 		register_rest_route(
 			'cafe24/v1',
@@ -267,6 +268,23 @@ final class Rest_Ops {
 	public static function report_hourly( WP_REST_Request $request ) {
 		$data = Reports::hourly( $request->get_params() );
 		return is_wp_error( $data ) ? $data : Http::success( $data );
+	}
+
+	/**
+	 * CSV export (no JSON envelope).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function report_export( WP_REST_Request $request ) {
+		$result = Reports::export_csv( $request->get_params() );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$response = new \WP_REST_Response( $result['body'], 200 );
+		$response->header( 'Content-Type', 'text/csv; charset=utf-8' );
+		$response->header( 'Content-Disposition', 'attachment; filename="' . $result['filename'] . '"' );
+		return Http::private_no_store( $response );
 	}
 
 	/** @param WP_REST_Request $request Request. @return \WP_REST_Response|\WP_Error */

@@ -13,6 +13,7 @@ import { Dialog } from "@/ui/Dialog";
 import { staffGet, staffMutate, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
 import { CatalogPanel } from "./CatalogPanel";
+import { ReportsPanel } from "./ReportsPanel";
 
 type Tab =
   | "dashboard"
@@ -89,7 +90,6 @@ export function AdminApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [tables, setTables] = useState<AdminTable[]>([]);
@@ -107,21 +107,14 @@ export function AdminApp() {
   const [orderTableId, setOrderTableId] = useState("");
   const [orderFrom, setOrderFrom] = useState("");
   const [orderTo, setOrderTo] = useState("");
-  const [reportFrom, setReportFrom] = useState(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.toISOString();
-  });
-  const [reportTo, setReportTo] = useState(() => new Date().toISOString());
 
   const loadTab = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       if (tab === "dashboard") {
-        const q = new URLSearchParams({ from: reportFrom, to: reportTo });
-        const res = await staffGet<Record<string, unknown>>(`admin/reports/summary?${q}`);
-        setSummary(res.data);
+        const res = await staffGet<AdminTable[]>("admin/tables?per_page=100");
+        setTables(Array.isArray(res.data) ? res.data : []);
       } else if (tab === "catalog") {
         const [p, c] = await Promise.all([
           staffGet<AdminProduct[]>("admin/products?per_page=100"),
@@ -153,7 +146,7 @@ export function AdminApp() {
     } finally {
       setLoading(false);
     }
-  }, [tab, reportFrom, reportTo, orderPage, orderStatus, orderTableId, orderFrom, orderTo]);
+  }, [tab, orderPage, orderStatus, orderTableId, orderFrom, orderTo]);
 
   useEffect(() => {
     void loadTab();
@@ -361,52 +354,7 @@ img{width:280px;height:280px}
         />
       ) : null}
 
-      {!loading && !error && tab === "dashboard" ? (
-        <section className="c24-stack">
-          <h2 className="c24-section-title">
-            {locale === "fa" ? "خلاصه فروش تسویه‌شده" : "Settled sales summary"}
-          </h2>
-          <div className="c24-row">
-            <Input
-              label={locale === "fa" ? "از (ISO)" : "From (ISO)"}
-              value={reportFrom}
-              onChange={(e) => setReportFrom(e.target.value)}
-            />
-            <Input
-              label={locale === "fa" ? "تا (ISO)" : "To (ISO)"}
-              value={reportTo}
-              onChange={(e) => setReportTo(e.target.value)}
-            />
-            <Button variant="secondary" onClick={() => void loadTab()}>
-              {t("retry")}
-            </Button>
-          </div>
-          {summary ? (
-            <div className="c24-row">
-              <p>
-                <strong>{locale === "fa" ? "فروش تسویه" : "Settled sales"}:</strong>{" "}
-                {formatPriceToman(locale, Number(summary.settled_sales_toman ?? summary.total_toman ?? 0))}
-              </p>
-              <p>
-                <strong>{locale === "fa" ? "تعداد تسویه" : "Settlements"}:</strong>{" "}
-                {String(summary.settled_count ?? summary.settlement_count ?? "—")}
-              </p>
-            </div>
-          ) : (
-            <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
-          )}
-          {summary ? (
-            <pre className="c24-lab-note" style={{ whiteSpace: "pre-wrap" }}>
-              {JSON.stringify(summary, null, 2)}
-            </pre>
-          ) : null}
-          <p className="c24-muted">
-            {locale === "fa"
-              ? "گزارش فقط بر اساس تسویه واقعی است، نه ثبت سفارش."
-              : "Reports use settled sales, not mere order placement."}
-          </p>
-        </section>
-      ) : null}
+      {!loading && !error && tab === "dashboard" ? <ReportsPanel tables={tables} /> : null}
 
       {!loading && !error && tab === "catalog" ? (
         <CatalogPanel
