@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppChrome } from "@/app/AppChrome";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatPriceToman } from "@/locale/format";
+import { formatPriceToman, formatDateTime } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
+import { Input } from "@/ui/Input";
 import { Skeleton } from "@/ui/Skeleton";
 import { useToast } from "@/ui/Toast";
 import { staffGet, staffMutate, type ApiError } from "@/api/client";
@@ -18,10 +19,27 @@ type FeedOrder = {
   id: number | string;
   public_code: string;
   table_label_snapshot?: string;
+  table_label?: string;
   status: string;
   payment_status: string;
   total_toman: number | string;
   version: number | string;
+  created_at?: string;
+  note?: string | null;
+};
+
+type OrderItem = {
+  name_fa: string;
+  name_en: string | null;
+  quantity: number;
+  note: string | null;
+  unit_price_toman: number;
+};
+
+type OrderDetail = FeedOrder & {
+  items: OrderItem[];
+  events: Array<{ id: number; type: string; from_state: string | null; to_state: string | null; created_at: string }>;
+  note?: string | null;
 };
 
 type FeedCall = {
@@ -41,6 +59,10 @@ const NEXT: Record<string, string | null> = {
   cancelled: null,
 };
 
+function tableLabel(o: FeedOrder): string {
+  return o.table_label_snapshot || o.table_label || "—";
+}
+
 export function StaffApp() {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
@@ -48,11 +70,22 @@ export function StaffApp() {
   const [orders, setOrders] = useState<FeedOrder[]>([]);
   const [calls, setCalls] = useState<FeedCall[]>([]);
   const [history, setHistory] = useState<FeedOrder[]>([]);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotalPages, setHistoryTotalPages] = useState(1);
+  const [filterTable, setFilterTable] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
   const [cursor, setCursor] = useState(0);
+  const [truncated, setTruncated] = useState<{ orders: boolean; calls: boolean }>({
+    orders: false,
+    calls: false,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [pushState, setPushState] = useState(pushPermissionState);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<OrderDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
     void registerCafe24ServiceWorker();
@@ -66,10 +99,12 @@ export function StaffApp() {
       const res = await staffGet<{
         snapshot?: { orders: FeedOrder[]; calls: FeedCall[] };
         cursor: number;
+        truncated?: { orders: boolean; calls: boolean };
       }>("staff/feed?after_event_id=0");
       setOrders(res.data.snapshot?.orders ?? []);
       setCalls(res.data.snapshot?.calls ?? []);
       setCursor(res.data.cursor ?? 0);
+      setTruncated(res.data.truncated ?? { orders: false, calls: false });
     } catch (e) {
       const err = e as ApiError;
       setError(err.message || err.code);
@@ -86,6 +121,7 @@ export function StaffApp() {
     if (tab !== "live") return;
     let cancelled = false;
     const poll = async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await staffGet<{
           events: Array<{ id: number; type: string }>;
@@ -115,22 +151,53 @@ export function StaffApp() {
     };
   }, [tab, cursor, loadSnapshot]);
 
+  const loadHistory = useCallback(async () => {
+    try {
+      const params = new URLSearchParams();
+      params.set("per_page", "20");
+      params.set("page", String(historyPage));
+      if (filterStatus) params.set("status", filterStatus);
+      if (filterTable.trim() && /^\d+$/.test(filterTable.trim())) {
+        params.set("table_id", filterTable.trim());
+      }
+      const res = await staffGet<FeedOrder[]>(`staff/orders?${params.toString()}`);
+      setHistory(Array.isArray(res.data) ? res.data : []);
+      setHistoryTotalPages(res.meta?.total_pages ?? 1);
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+    }
+  }, [historyPage, filterStatus, filterTable, pushToast]);
+
   useEffect(() => {
     if (tab !== "history") return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await staffGet<FeedOrder[]>("staff/orders?per_page=50");
-        if (!cancelled) setHistory(Array.isArray(res.data) ? res.data : []);
-      } catch (e) {
-        const err = e as ApiError;
-        if (!cancelled) pushToast(err.message || err.code, "danger");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, pushToast]);
+    void loadHistory();
+  }, [tab, loadHistory]);
+
+  async function loadDetail(orderId: number) {
+    setDetailLoading(true);
+    try {
+      const res = await staffGet<OrderDetail>(`staff/orders/${orderId}`);
+      setDetail(res.data);
+      setExpandedId(orderId);
+    } catch (e) {
+      const err = e as ApiError;
+      pushToast(err.message || err.code, "danger");
+      setExpandedId(null);
+      setDetail(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function toggleDetail(orderId: number) {
+    if (expandedId === orderId) {
+      setExpandedId(null);
+      setDetail(null);
+      return;
+    }
+    await loadDetail(orderId);
+  }
 
   async function advanceOrder(order: FeedOrder) {
     const next = NEXT[order.status];
@@ -144,10 +211,18 @@ export function StaffApp() {
       });
       pushToast(locale === "fa" ? "وضعیت به‌روز شد" : "Status updated", "success");
       await loadSnapshot();
+      if (expandedId === id) await loadDetail(id);
     } catch (e) {
       const err = e as ApiError;
       pushToast(err.message || err.code, "danger");
-      if (err.code === "version_conflict") await loadSnapshot();
+      if (err.code === "version_conflict") {
+        const current = (err.data?.current as OrderDetail | undefined) ?? null;
+        if (current) {
+          setDetail(current);
+          setExpandedId(id);
+        }
+        await loadSnapshot();
+      }
     } finally {
       setBusyId(null);
     }
@@ -166,6 +241,7 @@ export function StaffApp() {
     } catch (e) {
       const err = e as ApiError;
       pushToast(err.message || err.code, "danger");
+      if (err.code === "version_conflict") await loadSnapshot();
     } finally {
       setBusyId(null);
     }
@@ -189,7 +265,7 @@ export function StaffApp() {
     const id = Number(call.id);
     setBusyId(id);
     try {
-      await staffMutate(`staff/calls/${id}`, "PATCH", { status: "closed" });
+      await staffMutate(`staff/calls/${id}`, "PATCH", { status: "resolved" });
       await loadSnapshot();
     } catch (e) {
       const err = e as ApiError;
@@ -197,6 +273,86 @@ export function StaffApp() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function renderOrderCard(o: FeedOrder, live: boolean) {
+    const id = Number(o.id);
+    const next = NEXT[o.status];
+    const open = expandedId === id;
+    return (
+      <li key={String(o.id)} className="c24-cart-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+        <div className="c24-row" style={{ justifyContent: "space-between" }}>
+          <div>
+            <strong>{o.public_code}</strong>
+            <p className="c24-muted">
+              {locale === "fa" ? "میز" : "Table"} {tableLabel(o)} · {o.status} · {o.payment_status}
+            </p>
+            <p>{formatPriceToman(locale, Number(o.total_toman) || 0)}</p>
+            {o.created_at ? (
+              <p className="c24-muted">{formatDateTime(locale, new Date(o.created_at))}</p>
+            ) : null}
+          </div>
+          <div className="c24-row">
+            <Button variant="secondary" onClick={() => void toggleDetail(id)}>
+              {open
+                ? locale === "fa"
+                  ? "بستن"
+                  : "Hide"
+                : locale === "fa"
+                  ? "جزئیات"
+                  : "Details"}
+            </Button>
+            {live && next ? (
+              <Button loading={busyId === id} onClick={() => void advanceOrder(o)}>
+                {next}
+              </Button>
+            ) : null}
+            {live && o.status !== "cancelled" && o.status !== "served" ? (
+              <Button variant="danger" loading={busyId === id} onClick={() => void cancelOrder(o)}>
+                {locale === "fa" ? "لغو" : "Cancel"}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        {open ? (
+          <div className="c24-lab-note">
+            {detailLoading ? <Skeleton lines={3} /> : null}
+            {detail && Number(detail.id) === id ? (
+              <>
+                {detail.note ? (
+                  <p>
+                    <strong>{locale === "fa" ? "یادداشت سفارش" : "Order note"}:</strong> {detail.note}
+                  </p>
+                ) : null}
+                <ul className="c24-cart-list">
+                  {detail.items.map((it, idx) => (
+                    <li key={idx}>
+                      <strong>
+                        {locale === "en" ? it.name_en || it.name_fa : it.name_fa} × {it.quantity}
+                      </strong>
+                      <span className="c24-muted">
+                        {" "}
+                        {formatPriceToman(locale, it.unit_price_toman * it.quantity)}
+                      </span>
+                      {it.note ? <p className="c24-muted">{it.note}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+                <h3 className="c24-section-title">{locale === "fa" ? "زمان‌خط" : "Timeline"}</h3>
+                <ol className="c24-status-steps">
+                  {detail.events.map((ev) => (
+                    <li key={ev.id} className="is-done">
+                      {ev.type}: {ev.from_state ?? "∅"} → {ev.to_state ?? "∅"}{" "}
+                      <span className="c24-muted">{formatDateTime(locale, new Date(ev.created_at))}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </li>
+    );
   }
 
   return (
@@ -228,21 +384,11 @@ export function StaffApp() {
                   locale === "fa" ? "اعلان فعال شد" : "Notifications enabled",
                   "success",
                 );
-              } else if (result === "denied") {
-                pushToast(
-                  locale === "fa" ? "مجوز اعلان رد شد؛ feed فعال است" : "Permission denied; feed still works",
-                  "danger",
-                );
-              } else if (result === "unsupported") {
-                pushToast(
-                  locale === "fa"
-                    ? "Push در این مرورگر/پیکربندی پشتیبانی نمی‌شود"
-                    : "Push unsupported in this browser/config",
-                  "danger",
-                );
               } else {
                 pushToast(
-                  locale === "fa" ? "فعال‌سازی Push ناموفق" : "Push enable failed",
+                  locale === "fa"
+                    ? `Push: ${result} — feed همچنان کار می‌کند`
+                    : `Push: ${result} — feed still works`,
                   "danger",
                 );
               }
@@ -264,6 +410,13 @@ export function StaffApp() {
 
       {tab === "live" && !loading && !error ? (
         <>
+          {truncated.orders || truncated.calls ? (
+            <p className="c24-lab-note" role="status">
+              {locale === "fa"
+                ? "فهرست زنده کوتاه شده؛ برای بقیه به تاریخچه بروید."
+                : "Live list truncated; use History for the rest."}
+            </p>
+          ) : null}
           <section className="c24-stack">
             <h2 className="c24-section-title">{locale === "fa" ? "فراخوان‌ها" : "Calls"}</h2>
             {calls.length === 0 ? (
@@ -283,10 +436,7 @@ export function StaffApp() {
                     </div>
                     <div className="c24-row">
                       {c.status === "open" ? (
-                        <Button
-                          loading={busyId === Number(c.id)}
-                          onClick={() => void ackCall(c)}
-                        >
+                        <Button loading={busyId === Number(c.id)} onClick={() => void ackCall(c)}>
                           {locale === "fa" ? "دریافت" : "Ack"}
                         </Button>
                       ) : null}
@@ -305,51 +455,16 @@ export function StaffApp() {
           </section>
 
           <section className="c24-stack">
-            <h2 className="c24-section-title">{locale === "fa" ? "سفارش‌های فعال" : "Active orders"}</h2>
+            <h2 className="c24-section-title">
+              {locale === "fa" ? "سفارش‌های فعال" : "Active orders"}
+            </h2>
             {orders.length === 0 ? (
               <EmptyState
                 title={locale === "fa" ? "سفارشی نیست" : "No active orders"}
                 body={locale === "fa" ? "سفارش‌های باز اینجا هستند" : "Open orders show here"}
               />
             ) : (
-              <ul className="c24-cart-list">
-                {orders.map((o) => {
-                  const next = NEXT[o.status];
-                  return (
-                    <li key={String(o.id)} className="c24-cart-row">
-                      <div>
-                        <strong>{o.public_code}</strong>
-                        <p className="c24-muted">
-                          {o.table_label_snapshot
-                            ? `${locale === "fa" ? "میز" : "Table"} ${o.table_label_snapshot}`
-                            : ""}{" "}
-                          · {o.status} · {o.payment_status}
-                        </p>
-                        <p>{formatPriceToman(locale, Number(o.total_toman) || 0)}</p>
-                      </div>
-                      <div className="c24-row">
-                        {next ? (
-                          <Button
-                            loading={busyId === Number(o.id)}
-                            onClick={() => void advanceOrder(o)}
-                          >
-                            {next}
-                          </Button>
-                        ) : null}
-                        {o.status !== "cancelled" && o.status !== "served" ? (
-                          <Button
-                            variant="danger"
-                            loading={busyId === Number(o.id)}
-                            onClick={() => void cancelOrder(o)}
-                          >
-                            {locale === "fa" ? "لغو" : "Cancel"}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ul className="c24-cart-list">{orders.map((o) => renderOrderCard(o, true))}</ul>
             )}
           </section>
         </>
@@ -358,35 +473,66 @@ export function StaffApp() {
       {tab === "history" ? (
         <section className="c24-stack">
           <h2 className="c24-section-title">{locale === "fa" ? "تاریخچه" : "History"}</h2>
+          <div className="c24-row">
+            <Input
+              label={locale === "fa" ? "شناسه میز" : "Table id"}
+              value={filterTable}
+              onChange={(e) => {
+                setFilterTable(e.target.value);
+                setHistoryPage(1);
+              }}
+            />
+            <label className="c24-field">
+              <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
+              <select
+                className="c24-input"
+                value={filterStatus}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setHistoryPage(1);
+                }}
+              >
+                <option value="">{locale === "fa" ? "همه" : "All"}</option>
+                {["submitted", "accepted", "preparing", "served", "cancelled"].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="secondary" onClick={() => void loadHistory()}>
+              {t("retry")}
+            </Button>
+          </div>
           {history.length === 0 ? (
             <EmptyState
               title={locale === "fa" ? "خالی" : "Empty"}
               body={locale === "fa" ? "سفارشی در فهرست نیست" : "No orders in list"}
             />
           ) : (
-            <div className="c24-table-wrap">
-              <table className="c24-table">
-                <thead>
-                  <tr>
-                    <th>{locale === "fa" ? "کد" : "Code"}</th>
-                    <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
-                    <th>{locale === "fa" ? "مبلغ" : "Total"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((o) => (
-                    <tr key={String(o.id)}>
-                      <td>{o.public_code}</td>
-                      <td>
-                        {o.status} / {o.payment_status}
-                      </td>
-                      <td>{formatPriceToman(locale, Number(o.total_toman) || 0)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="c24-cart-list">{history.map((o) => renderOrderCard(o, false))}</ul>
           )}
+          {historyTotalPages > 1 ? (
+            <div className="c24-cta-row">
+              <Button
+                variant="secondary"
+                disabled={historyPage <= 1}
+                onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+              >
+                {locale === "fa" ? "قبلی" : "Prev"}
+              </Button>
+              <span className="c24-muted">
+                {historyPage}/{historyTotalPages}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={historyPage >= historyTotalPages}
+                onClick={() => setHistoryPage((p) => p + 1)}
+              >
+                {locale === "fa" ? "بعدی" : "Next"}
+              </Button>
+            </div>
+          ) : null}
         </section>
       ) : null}
     </AppChrome>
