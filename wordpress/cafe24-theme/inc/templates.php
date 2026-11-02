@@ -45,17 +45,21 @@ function cafe24_theme_resolve_locale(): string {
  * @return array<string, mixed>
  */
 function cafe24_theme_public_bootstrap( string $entry ): array {
+	$staff_page = get_page_by_path( 'staff' );
+	$staff_url = $staff_page ? get_permalink( $staff_page ) : home_url( '/staff/' );
+	$settings = class_exists( '\Cafe24\Settings' ) ? \Cafe24\Settings::all() : array();
 	return array(
+		'logoutUrl' => html_entity_decode( wp_logout_url( $staff_url ), ENT_QUOTES, 'UTF-8' ),
 		'restUrl'      => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
 		'nonce'        => wp_create_nonce( 'wp_rest' ),
 		'locale'       => cafe24_theme_resolve_locale(),
 		'theme'        => 'system',
-		'brandNameFa'  => 'کافه ۲۴',
-		'brandNameEn'  => 'Cafe 24',
+		'brandNameFa'  => $settings['brand_name_fa'] ?? 'کافه ۲۴',
+		'brandNameEn'  => $settings['brand_name_en'] ?? 'Cafe 24',
 		'entry'        => $entry,
 		'pluginActive' => cafe24_theme_plugin_active(),
 		'homeUrl'      => home_url( '/' ),
-		'staffUrl'     => home_url( '/staff/' ),
+		'staffUrl'     => $staff_url,
 		'themeUrl'     => CAFE24_THEME_URI,
 		'manifestUrl'  => rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ),
 		'swUrl'        => rest_url( 'cafe24/v1/pwa/sw.js' ),

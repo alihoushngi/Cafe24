@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( cafe24_theme_plugin_active() ) { cafe24_theme_enqueue_entry( 'menu', cafe24_theme_public_bootstrap( 'menu' ) ); }
 get_header();
 
 if ( ! cafe24_theme_plugin_active() ) {
@@ -27,7 +28,7 @@ if ( null === $assets || null === $assets['js'] ) {
 	return;
 }
 
-cafe24_theme_enqueue_entry( 'menu', cafe24_theme_public_bootstrap( 'menu' ) );
+
 ?>
 <div id="cafe24-root"></div>
 <?php

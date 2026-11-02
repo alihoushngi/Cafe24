@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,14 +21,6 @@ function resetDir(path) {
   mkdirSync(path, { recursive: true });
 }
 
-function readManifest() {
-  const manifestPath = join(frontendDist, "manifest.json");
-  if (!existsSync(manifestPath)) {
-    throw new Error(`Missing Vite manifest at ${manifestPath}`);
-  }
-  return JSON.parse(readFileSync(manifestPath, "utf8"));
-}
-
 function copyBuiltTree(targetDir) {
   resetDir(targetDir);
   cpSync(frontendDist, targetDir, { recursive: true });
@@ -49,28 +41,6 @@ function copyFonts(targetDir) {
   }
 }
 
-function writeFilteredManifest(targetDir, entries) {
-  const full = readManifest();
-  const filtered = {};
-  for (const entry of entries) {
-    const key = `src/entries/${entry}.tsx`;
-    const item = full[key];
-    if (!item) {
-      throw new Error(`Manifest missing entry: ${key}`);
-    }
-    filtered[key] = item;
-    if (Array.isArray(item.css)) {
-      for (const cssFile of item.css) {
-        const cssKey = Object.keys(full).find((candidate) => full[candidate]?.file === cssFile);
-        if (cssKey && full[cssKey]) {
-          filtered[cssKey] = full[cssKey];
-        }
-      }
-    }
-  }
-  writeFileSync(join(targetDir, "manifest.json"), `${JSON.stringify(filtered, null, 2)}\n`);
-}
-
 if (!existsSync(frontendDist)) {
   throw new Error("frontend/dist missing. Run vite build first.");
 }
@@ -79,7 +49,6 @@ copyBuiltTree(themeAssets);
 copyBuiltTree(pluginAssets);
 copyFonts(themeAssets);
 copyFonts(pluginAssets);
-writeFilteredManifest(themeAssets, ["menu", "staff", "ui-lab"]);
-writeFilteredManifest(pluginAssets, ["admin"]);
+// Preserve imported chunk metadata: PHP resolves shared CSS recursively.
 
 console.log("Synced assets to theme and plugin dist folders.");

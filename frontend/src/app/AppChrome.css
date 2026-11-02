@@ -1,0 +1,13 @@
+.c24-skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 10000;
+  padding: 12px 20px;
+  color: var(--c24-text, #19161f);
+  background: var(--c24-surface, #fff);
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  transform: translateY(-180%);
+}
+.c24-skip-link:focus { transform: translateY(0); }

@@ -75,6 +75,11 @@ final class Rest_Settings {
 		if ( ! is_array( $body ) ) {
 			$body = array();
 		}
+		foreach ( array( 'brand_name_fa', 'brand_name_en' ) as $key ) {
+			if ( array_key_exists( $key, $body ) && ( ! is_string( $body[$key] ) || '' === trim( $body[$key] ) || mb_strlen( $body[$key] ) > 100 ) ) { return Http::error( 'validation_error', 'Brand name must be 1..100 characters.', 400, array( 'fields'=>array($key) ) ); }
+		}
+		if ( array_key_exists( 'open', $body ) && ! is_bool( $body['open'] ) ) { return Http::error( 'validation_error', 'Open must be boolean.', 400, array( 'fields'=>array('open') ) ); }
+		if ( array_key_exists( 'call_cooldown_sec', $body ) && ( ! is_int( $body['call_cooldown_sec'] ) || $body['call_cooldown_sec'] < 0 || $body['call_cooldown_sec'] > 3600 ) ) { return Http::error( 'validation_error', 'Cooldown must be an integer from 0 to 3600.', 400, array( 'fields'=>array('call_cooldown_sec') ) ); }
 		$all = Settings::all();
 		if ( array_key_exists( 'brand_name_fa', $body ) ) {
 			$all['brand_name_fa'] = sanitize_text_field( (string) $body['brand_name_fa'] );

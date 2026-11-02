@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatPriceToman } from "@/locale/format";
+import { formatPriceToman, stateLabel } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { Input } from "@/ui/Input";
@@ -23,6 +23,7 @@ type ProductForm = {
   description_fa: string;
   description_en: string;
   price_toman: string;
+  sort_order: number;
   available: boolean;
   status: "draft" | "publish";
   categories: number[];
@@ -38,6 +39,7 @@ const emptyProduct = (): ProductForm => ({
   description_fa: "",
   description_en: "",
   price_toman: "0",
+  sort_order: 0,
   available: true,
   status: "draft",
   categories: [],
@@ -52,7 +54,7 @@ declare global {
       media?: (opts: Record<string, unknown>) => {
         on: (event: string, cb: () => void) => void;
         open: () => void;
-        state: () => { get: (key: string) => { first: () => { id: number }; toArray: () => Array<{ id: number }> } };
+        state: () => { get: (key: string) => { first: () => { id: number; get: (key: string) => unknown }; toArray: () => Array<{ id: number; get: (key: string) => unknown }> } };
       };
     };
   }
@@ -68,7 +70,11 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
     name_en: "",
     parent_id: "" as string,
     active: true,
+    description_fa: "", description_en: "", sort_order: 0,
   });
+  const [mediaUrls, setMediaUrls] = useState<Record<number, string>>({});
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
 
   function pickMedia(multiple: boolean): Promise<number[]> {
@@ -84,6 +90,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       });
       frame.on("select", () => {
         const selection = frame.state().get("selection");
+        const images = selection.toArray();
+        setMediaUrls(previous => ({ ...previous, ...Object.fromEntries(images.map(image => [image.id, String(image.get("url") || "")])) }));
         if (multiple) {
           resolve(selection.toArray().map((a) => a.id));
         } else {
@@ -96,6 +104,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
   }
 
   function editProduct(p: AdminProduct) {
+    setMediaUrls(previous => ({ ...previous, ...(p.image_id && p.image ? { [p.image_id]: p.image.url } : {}), ...Object.fromEntries(p.gallery_ids.map((id, i) => [id, p.gallery[i]?.url || ""])) }));
+    document.getElementById("c24-product-editor")?.scrollIntoView({ block: "start", behavior: "instant" });
     setForm({
       id: p.id,
       name_fa: p.name_fa,
@@ -103,6 +113,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       description_fa: p.description_fa ?? "",
       description_en: p.description_en ?? "",
       price_toman: String(p.price_toman),
+      sort_order: p.sort_order,
       available: p.available,
       status: p.status === "publish" ? "publish" : "draft",
       categories: [...p.categories],
@@ -122,6 +133,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       description_fa: form.description_fa || null,
       description_en: form.description_en.trim() === "" ? null : form.description_en,
       price_toman: Number(form.price_toman),
+      sort_order: form.sort_order,
       available: form.available,
       status: form.status,
       categories: form.categories,
@@ -148,6 +160,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
   }
 
   async function archiveProduct(id: number) {
+    if (!window.confirm(locale === "fa" ? "محصول بایگانی شود؟" : "Archive this product?")) return;
     setBusy(true);
     try {
       await staffMutate(`admin/products/${id}`, "DELETE");
@@ -169,13 +182,14 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         name_en: catForm.name_en.trim() === "" ? null : catForm.name_en,
         parent_id: catForm.parent_id === "" ? null : Number(catForm.parent_id),
         active: catForm.active,
+        description_fa: catForm.description_fa, description_en: catForm.description_en || null, sort_order: catForm.sort_order,
       };
       if (catForm.id) {
         await staffMutate(`admin/categories/${catForm.id}`, "PATCH", body);
       } else {
         await staffMutate("admin/categories", "POST", body);
       }
-      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true });
+      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, description_fa: "", description_en: "", sort_order: 0 });
       pushToast(locale === "fa" ? "دسته ذخیره شد" : "Category saved", "success");
       await onReload();
     } catch (e) {
@@ -187,6 +201,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
   }
 
   async function deleteCategory(id: number) {
+    if (!window.confirm(locale === "fa" ? "دسته حذف شود؟ دسته متصل به محصول قابل حذف نیست." : "Delete this category? Linked categories cannot be deleted.")) return;
     setBusy(true);
     try {
       await staffMutate(`admin/categories/${id}`, "DELETE");
@@ -213,7 +228,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
 
   return (
     <section className="c24-stack">
-      <h2 className="c24-section-title">
+      <h2 id="c24-product-editor" className="c24-section-title">
         {form.id
           ? locale === "fa"
             ? `ویرایش محصول #${form.id}`
@@ -261,6 +276,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         value={form.price_toman}
         onChange={(e) => setForm((f) => ({ ...f, price_toman: e.target.value }))}
       />
+      <Input type="number" label={locale === "fa" ? "ترتیب نمایش محصول" : "Product sort order"} value={form.sort_order} onChange={e => setForm(f => ({ ...f, sort_order: Number(e.target.value) }))} />
       <label className="c24-field">
         <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
         <select
@@ -270,8 +286,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
             setForm((f) => ({ ...f, status: e.target.value === "publish" ? "publish" : "draft" }))
           }
         >
-          <option value="draft">draft</option>
-          <option value="publish">publish</option>
+          <option value="draft">{stateLabel(locale, "draft")}</option>
+          <option value="publish">{stateLabel(locale, "publish")}</option>
         </select>
       </label>
       <label className="c24-field">
@@ -318,6 +334,10 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
           })}
         </select>
       </label>
+      <div className="c24-media-preview">
+        {form.image_id && mediaUrls[form.image_id] && <img src={mediaUrls[form.image_id]} alt={locale === "fa" ? "تصویر اصلی محصول" : "Featured product image"} />}
+        {form.gallery_ids.map((id, index) => <div key={id}>{mediaUrls[id] && <img src={mediaUrls[id]} alt={`${locale === "fa" ? "تصویر گالری" : "Gallery image"} ${index + 1}`} />}<div className="c24-row"><Button variant="ghost" disabled={index === 0} onClick={() => setForm(f => { const ids = [...f.gallery_ids]; [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!]; return { ...f, gallery_ids: ids }; })}>{locale === "fa" ? "قبلی" : "Earlier"}</Button><Button variant="ghost" onClick={() => setForm(f => ({ ...f, gallery_ids: f.gallery_ids.filter(value => value !== id) }))}>{locale === "fa" ? "حذف" : "Remove"}</Button></div></div>)}
+      </div>
       <div className="c24-row">
         <Button
           variant="secondary"
@@ -355,6 +375,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
             ? `گالری (${form.gallery_ids.length})`
             : `Gallery (${form.gallery_ids.length})`}
         </Button>
+        {form.image_id ? <Button variant="ghost" onClick={() => setForm(f => ({ ...f, image_id: null }))}>{locale === "fa" ? "حذف تصویر اصلی" : "Remove featured image"}</Button> : null}
+        {form.gallery_ids.length ? <Button variant="ghost" onClick={() => setForm(f => ({ ...f, gallery_ids: [] }))}>{locale === "fa" ? "پاک‌کردن گالری" : "Clear gallery"}</Button> : null}
         <Button type="button" variant="ghost" onClick={() => setForm(emptyProduct())}>
           {t("cancel")}
         </Button>
@@ -364,6 +386,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       </div>
 
       <h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
+      <div className="c24-row"><Input label={locale === "fa" ? "جست‌وجوی محصولات" : "Search products"} value={search} onChange={e => setSearch(e.target.value)} /><label className="c24-field"><span>{locale === "fa" ? "وضعیت محصول" : "Product status"}</span><select className="c24-input" value={status} onChange={e => setStatus(e.target.value)}><option value="">{locale === "fa" ? "همه" : "All"}</option>{["draft", "publish", "trash"].map(v => <option value={v} key={v}>{stateLabel(locale, v)}</option>)}</select></label></div>
       {products.length === 0 ? (
         <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
       ) : (
@@ -377,12 +400,12 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
             </tr>
           </thead>
           <tbody>
-            {products.map((p) => (
+            {products.filter(p => (!status || p.status === status) && `${p.name_fa} ${p.name_en || ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((p) => (
               <tr key={p.id}>
                 <td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
                 <td>{formatPriceToman(locale, p.price_toman)}</td>
                 <td>
-                  {p.status} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
+                  {stateLabel(locale, p.status)} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
                 </td>
                 <td className="c24-row">
                   <Button variant="ghost" onClick={() => editProduct(p)}>
@@ -409,6 +432,9 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         value={catForm.name_en}
         onChange={(e) => setCatForm((c) => ({ ...c, name_en: e.target.value }))}
       />
+      <Input label={locale === "fa" ? "توضیح فارسی دسته" : "Category description FA"} value={catForm.description_fa} onChange={e => setCatForm(c => ({ ...c, description_fa: e.target.value }))} />
+      <Input label={locale === "fa" ? "توضیح انگلیسی دسته" : "Category description EN"} value={catForm.description_en} onChange={e => setCatForm(c => ({ ...c, description_en: e.target.value }))} />
+      <Input type="number" label={locale === "fa" ? "ترتیب نمایش دسته" : "Category sort order"} value={catForm.sort_order} onChange={e => setCatForm(c => ({ ...c, sort_order: Number(e.target.value) }))} />
       <label className="c24-field">
         <span className="c24-field__label">{locale === "fa" ? "والد" : "Parent"}</span>
         <select
@@ -447,7 +473,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         {catForm.id ? (
           <Button
             variant="ghost"
-            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true })}
+            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, description_fa: "", description_en: "", sort_order: 0 })}
           >
             {t("cancel")}
           </Button>
@@ -472,6 +498,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
                     name_en: c.name_en ?? "",
                     parent_id: c.parent_id ? String(c.parent_id) : "",
                     active: c.active,
+                    description_fa: c.description_fa || "", description_en: c.description_en || "", sort_order: c.sort_order,
                   })
                 }
               >

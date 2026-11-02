@@ -140,6 +140,45 @@ $health = Push_Delivery::health();
 c24_assert( 'health shape', isset( $health['pending_deliveries'], $health['library_loaded'] ) && true === $health['library_loaded'] );
 c24_assert( 'public config has transport_ready', array_key_exists( 'transport_ready', Push::public_config() ) );
 
+
+// Terminal, lease recovery and stale-worker fencing on this fixture only.
+$delivery_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}c24_notification_deliveries WHERE event_id=%d AND subscription_id=%d", $eid, $sid_ok ) );
+$reset = static function ( array $values ) use ( $wpdb, $delivery_id ): void {
+    $wpdb->update( $wpdb->prefix . 'c24_notification_deliveries', array_merge( array( 'status'=>'pending','attempts'=>0,'next_attempt_at'=>null,'locked_until'=>null,'claim_token'=>null ), $values ), array( 'id'=>$delivery_id ) );
+};
+$reset( array( 'status'=>'processing','locked_until'=>gmdate('Y-m-d H:i:s',time()-10),'claim_token'=>'old-worker' ) );
+$reclaimed = Push_Delivery::claim_batch(1);
+c24_assert( 'expired processing lease reclaimed', count($reclaimed)===1 && (int)$reclaimed[0]['id']===$delivery_id && (int)$reclaimed[0]['attempts']===1 );
+$old = $reclaimed[0];
+$wpdb->update( $wpdb->prefix.'c24_notification_deliveries', array('locked_until'=>gmdate('Y-m-d H:i:s',time()-10)), array('id'=>$delivery_id) );
+$new = Push_Delivery::claim_batch(1)[0];
+$before_calls = $calls;
+Push_Delivery::process_one($old);
+c24_assert( 'stale owner cannot send or complete', $calls===$before_calls && $wpdb->get_var($wpdb->prepare("SELECT claim_token FROM {$wpdb->prefix}c24_notification_deliveries WHERE id=%d",$delivery_id))===$new['claim_token'] );
+Push_Delivery::process_one($new);
+$reset(array());
+Push_Delivery::set_transport(static fn()=>array('ok'=>false,'retry'=>false,'error'=>'http_400'));
+Push_Delivery::process_batch(1);
+c24_assert('terminal failure is not retried', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$wpdb->prefix}c24_notification_deliveries WHERE id=%d",$delivery_id))==='dead' && count(Push_Delivery::claim_batch(1))===0);
+$reset(array('attempts'=>7));
+Push_Delivery::set_transport(static fn()=>array('ok'=>false,'retry'=>true,'error'=>'http_503'));
+Push_Delivery::process_batch(1);
+c24_assert('eighth attempt is terminal', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$wpdb->prefix}c24_notification_deliveries WHERE id=%d",$delivery_id))==='dead' && count(Push_Delivery::claim_batch(1))===0);
+$reset(array('attempts'=>8,'status'=>'processing','locked_until'=>gmdate('Y-m-d H:i:s',time()-10)));
+Push_Delivery::claim_batch(1);
+c24_assert('eighth crashed attempt retires', $wpdb->get_var($wpdb->prepare("SELECT status FROM {$wpdb->prefix}c24_notification_deliveries WHERE id=%d",$delivery_id))==='dead');
+$reset(array());Push_Delivery::process_batch(1);
+$row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}c24_notification_deliveries WHERE id=%d",$delivery_id),ARRAY_A);
+c24_assert('retryable failure has future backoff', $row['status']==='failed' && strtotime($row['next_attempt_at'].' UTC')>time() && count(Push_Delivery::claim_batch(1))===0);
+$options=Push_Endpoint_Guard::connection_options('https://8.8.8.8/push');
+c24_assert('transport pins validated address, TLS enabled, redirects and proxies disabled', !is_wp_error($options) && $options['allow_redirects']===false && $options['proxy']==='' && $options['verify']===true && $options['curl'][CURLOPT_RESOLVE]===array('8.8.8.8:443:8.8.8.8'));
+foreach(array('0.1.2.3','100.64.0.1','198.18.0.1','224.0.0.1','2001:db8::1','2002:0808:0808::1','::ffff:127.0.0.1') as $ip) c24_assert('reserved IP blocked '.$ip,!Push_Endpoint_Guard::is_public_ip($ip));
+$wpdb->query('START TRANSACTION');
+$transaction_event=\Cafe24\Orders\Events::append(null,null,$admin,'order_created',null,'submitted');
+c24_assert('event and outbox created in same transaction', !is_wp_error($transaction_event) && (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}c24_notification_deliveries WHERE event_id=%d",$transaction_event))===1);
+$wpdb->query('ROLLBACK');
+c24_assert('transaction rollback removes outbox', (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}c24_notification_deliveries WHERE event_id=%d",$transaction_event))===0);
+
 // Cleanup.
 $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'c24_notification_deliveries WHERE event_id = %d', $eid ) );
 $wpdb->delete( $wpdb->prefix . 'c24_events', array( 'id' => $eid ), array( '%d' ) );

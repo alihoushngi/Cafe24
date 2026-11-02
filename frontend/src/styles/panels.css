@@ -1,0 +1,26 @@
+/* Operational panels share Cafe24's typography, fine borders and violet accents. */
+.c24-app:has(.c24-panel-nav) { max-width:1440px; margin:auto; }
+.c24-panel-nav { padding:12px; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface); }
+.c24-panel-nav .c24-btn { flex:1 1 auto; }
+.c24-panel-nav ~ .c24-stack { padding:clamp(16px,3vw,28px); border:1px solid var(--color-border); border-radius:20px; background:var(--color-surface); }
+.c24-panel-nav ~ .c24-stack .c24-field { max-width:100%; }
+.c24-app:has(.c24-panel-nav) .c24-row > .c24-field { flex:1 1 180px; min-width:0; }
+.c24-app:has(.c24-panel-nav) .c24-cart-row { background:var(--color-surface); padding:20px; border:1px solid var(--color-border); border-radius:14px; }
+.c24-app:has(.c24-panel-nav) .c24-cart-row strong { font-size:16px; }
+.c24-app:has(.c24-panel-nav) .c24-cart-row p { margin:6px 0; }
+.c24-app:has(.c24-panel-nav) .c24-table { display:block; overflow-x:auto; max-width:100%; border:1px solid var(--color-border); border-radius:12px; }
+.c24-table thead { background:var(--color-surface-muted); }
+.c24-table tr:last-child td { border-bottom:0; }
+.c24-table th { white-space:nowrap; }
+.c24-table td { min-width:90px; }
+.c24-table td.c24-row { min-width:240px; }
+.c24-table th,.c24-table td { padding:14px; }
+.c24-sync { color:var(--color-text-muted); font-size:12px; margin:0; }
+.c24-filter-bar { padding:16px; border:1px solid var(--color-border); border-radius:14px; background:var(--color-surface); }
+.c24-linkish { border:0; background:none; color:var(--color-primary); text-decoration:underline; cursor:pointer; min-height:44px; }
+@media(max-width:600px){ .c24-panel-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .c24-panel-nav .c24-btn { padding-inline:8px; font-size:13px; } .c24-app:has(.c24-panel-nav) .c24-cart-row { padding:14px; } }
+
+.c24-media-preview { display:flex; flex-wrap:wrap; gap:12px; }
+.c24-media-preview img { width:112px; height:112px; object-fit:cover; border:1px solid var(--color-border); border-radius:12px; }
+.c24-media-preview .c24-row { gap:4px; }
+.c24-media-preview .c24-btn { padding-inline:8px; font-size:12px; }

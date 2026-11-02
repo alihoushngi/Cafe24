@@ -114,38 +114,34 @@ final class Push_Endpoint_Guard {
 	 * @param string $ip IP address.
 	 */
 	public static function is_public_ip( string $ip ): bool {
+		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) { return false; }
 		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
-			return false !== filter_var(
-				$ip,
-				FILTER_VALIDATE_IP,
-				FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-			);
+			$parts = array_map( 'intval', explode( '.', $ip ) );
+			return ! ( 0 === $parts[0] || $parts[0] >= 224 || ( 100 === $parts[0] && $parts[1] >= 64 && $parts[1] <= 127 ) || ( 192 === $parts[0] && 0 === $parts[1] ) || ( 198 === $parts[0] && in_array( $parts[1], array( 18, 19 ), true ) ) );
 		}
-		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
-			$packed = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			if ( false === $packed ) {
-				return false;
-			}
-			// ::1 loopback
-			if ( $packed === inet_pton( '::1' ) ) {
-				return false;
-			}
-			// fc00::/7 unique local
-			$b0 = ord( $packed[0] );
-			if ( ( $b0 & 0xfe ) === 0xfc ) {
-				return false;
-			}
-			// fe80::/10 link-local
-			if ( 0xfe === $b0 && ( ord( $packed[1] ) & 0xc0 ) === 0x80 ) {
-				return false;
-			}
-			// IPv4-mapped
-			if ( str_starts_with( $ip, '::ffff:' ) ) {
-				$v4 = substr( $ip, 7 );
-				return self::is_public_ip( $v4 );
-			}
-			return true;
-		}
-		return false;
+		$packed = inet_pton( $ip );
+		// Global unicast only (2000::/3); exclude documentation and transition ranges.
+		return false !== $packed && ( ord( $packed[0] ) & 0xe0 ) === 0x20
+			&& ! str_starts_with( bin2hex( $packed ), '20010db8' )
+			&& ! str_starts_with( bin2hex( $packed ), '20010000' )
+			&& ! str_starts_with( bin2hex( $packed ), '2002' );
+	}
+
+	/** Validated connection options; DNS cannot change between validation and connect. */
+	public static function connection_options( string $endpoint ) {
+		$safe = self::assert_safe_url( $endpoint );
+		if ( is_wp_error( $safe ) ) { return $safe; }
+		if ( ! extension_loaded( 'curl' ) ) { return Http::error( 'configuration_error', 'Push requires PHP cURL.', 503 ); }
+		$host = wp_parse_url( $endpoint, PHP_URL_HOST );
+		$ips = self::resolve_public_ips( $host );
+		if ( is_wp_error( $ips ) ) { return $ips; }
+		$ip = $ips[0];
+		if ( str_contains( $ip, ':' ) ) { $ip = '[' . $ip . ']'; }
+		return array(
+			'handler' => \GuzzleHttp\HandlerStack::create( new \GuzzleHttp\Handler\CurlHandler() ),
+			'allow_redirects' => false, 'proxy' => '', 'verify' => true,
+			'timeout' => 10, 'connect_timeout' => 5,
+			'curl' => array( CURLOPT_RESOLVE => array( $host . ':443:' . $ip ), CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS ),
+		);
 	}
 }

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const base = process.env.CAFE24_TEST_URL || 'http://localhost:8080/';
+const url = new URL('wp-json/cafe24/v1/pwa/sw.js', base);
+const response = await fetch(url);
+assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /javascript/);
+const source = await response.text(); assert.ok(source.startsWith('/* Cafe24'));
+const handlers = new Map(); const deleted = []; let cacheOpened = 0; let opened = '';
+const self = { addEventListener: (name, fn) => handlers.set(name, fn), skipWaiting: async()=>{}, clients: { claim: async()=>{}, matchAll: async()=>[], openWindow: async url=>{opened=url;} }, registration: {showNotification: async()=>{}} };
+vm.runInNewContext(source, { self, URL, Response, fetch: async()=>{throw new Error('offline');}, caches: { keys: async()=>['unrelated-app-cache','cafe24-_-assets-v1'], delete: async key=>deleted.push(key), open: async()=>{cacheOpened++;return {match:async()=>null,put:async()=>{}};} } });
+let done; handlers.get('activate')({waitUntil:p=>{done=p;}}); await done;
+assert.ok(!deleted.includes('unrelated-app-cache'));
+const simulate = (path, mode='cors') => { let result; handlers.get('fetch')({request:{url:new URL(path,base).href,method:'GET',mode},respondWith:p=>{result=p;}}); return result; };
+for(const path of ['wp-json/cafe24/v1/orders','?rest_route=/cafe24/v1/session','?t=secret','wp-admin/','wp-login.php']) assert.equal(simulate(path), undefined, path);
+const offline = await simulate('staff/', 'navigate'); assert.equal(offline.status,503);assert.match(offline.headers.get('cache-control'),/no-store/);assert.equal(cacheOpened,0);
+handlers.get('notificationclick')({notification:{close(){},data:{url:'https://evil.example/'}},waitUntil:p=>{done=p;}});await done;
+assert.equal(opened,new URL('staff/',base).href);
+console.log('check-service-worker: actual HTTP JS, activation isolation, private/QR/REST cache bypass, offline navigation, notification origin passed');

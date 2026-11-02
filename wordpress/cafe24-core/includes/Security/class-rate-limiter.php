@@ -43,9 +43,9 @@ final class Rate_Limiter {
 		// Assign expires_at before window_start so IF() still sees the previous window.
 		$sql = $wpdb->prepare(
 			"INSERT INTO {$table} (bucket_hash, window_start, count, expires_at)
-			VALUES (%s, %s, 1, %s)
+			VALUES (%s, %s, LAST_INSERT_ID(1), %s)
 			ON DUPLICATE KEY UPDATE
-				count = IF(window_start = VALUES(window_start), count + 1, 1),
+				count = LAST_INSERT_ID(IF(window_start = VALUES(window_start), count + 1, 1)),
 				expires_at = IF(window_start = VALUES(window_start), expires_at, VALUES(expires_at)),
 				window_start = VALUES(window_start)",
 			$bucket_hash,
@@ -58,9 +58,8 @@ final class Rate_Limiter {
 			return Http::error( 'temporarily_unavailable', __( 'Rate limiter unavailable.', 'cafe24' ), 503 );
 		}
 
-		$count = (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT count FROM {$table} WHERE bucket_hash = %s", $bucket_hash )
-		);
+		// Connection-local result of THIS atomic increment; another process cannot replace it.
+		$count = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
 
 		if ( $count > $limit ) {
 			$retry = max( 1, strtotime( $expires_at . ' UTC' ) - time() );

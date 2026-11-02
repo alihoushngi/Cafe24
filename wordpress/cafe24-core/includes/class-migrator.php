@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * MySQL/MariaDB DDL is not transactional; version is written only after success.
  */
 final class Migrator {
-	public const TARGET_VERSION = 1;
+	public const TARGET_VERSION = 2;
 	public const OPTION_KEY     = 'cafe24_schema_version';
 	public const LOCK_KEY       = 'cafe24_schema_migrate_lock';
 
@@ -67,6 +67,13 @@ final class Migrator {
 				update_option( self::OPTION_KEY, 1, true );
 			}
 
+			if ( $current < 2 ) {
+				$column = $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->prefix}c24_notification_deliveries LIKE 'claim_token'" );
+				if ( ! $column && false === $wpdb->query( "ALTER TABLE {$wpdb->prefix}c24_notification_deliveries ADD claim_token CHAR(32) NULL" ) ) {
+					return new \WP_Error( 'configuration_error', 'Could not upgrade push queue.', array( 'status' => 503 ) );
+				}
+				update_option( self::OPTION_KEY, 2, true );
+			}
 			return true;
 		} finally {
 			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::LOCK_KEY ) );

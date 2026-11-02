@@ -150,6 +150,32 @@ c24_assert( 'export products', ! is_wp_error( $csv ) && isset( $csv['body'] ) &&
 $csv_sum = Reports::export_csv( array( 'from' => $from, 'to' => $to, 'type' => 'summary' ) );
 c24_assert( 'export summary', ! is_wp_error( $csv_sum ) && false !== strpos( $csv_sum['body'], 'settled_sales_toman' ) );
 
+// Regression: the 101st sold product must not become a false zero in least.
+$wpdb->query( 'START TRANSACTION' );
+$source_post = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID = %d", $pid ), ARRAY_A );
+$source_item = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}c24_order_items WHERE order_id = %d LIMIT 1", $oid ), ARRAY_A );
+$last_product = 0;
+for ( $n = 0; $n < 101; $n++ ) {
+    $post = $source_post;
+    unset( $post['ID'] );
+    $post['post_title'] = 'rank-fixture-' . $n;
+    $wpdb->insert( $wpdb->posts, $post );
+    $last_product = (int) $wpdb->insert_id;
+    $item = $source_item;
+    unset( $item['id'] );
+    $item['product_id'] = $last_product;
+    $item['quantity'] = 100 === $n ? 1 : 3;
+    $wpdb->insert( $wpdb->prefix . 'c24_order_items', $item );
+}
+$ranked = Reports::products( array( 'from' => $from, 'to' => $to, 'table_id' => $tid ) );
+$last_qty = null;
+foreach ( $ranked['least'] as $row ) {
+    if ( (int) $row['product_id'] === $last_product ) $last_qty = (int) $row['quantity'];
+}
+c24_assert( '101st sold product retains quantity in least', 1 === $last_qty );
+c24_assert( 'popular response remains capped at 100', 100 === count( $ranked['popular'] ) );
+$wpdb->query( 'ROLLBACK' );
+
 $wpdb->delete( $wpdb->prefix . 'c24_settlements', array( 'order_id' => $oid ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'c24_events', array( 'order_id' => $oid ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'c24_order_items', array( 'order_id' => $oid ), array( '%d' ) );

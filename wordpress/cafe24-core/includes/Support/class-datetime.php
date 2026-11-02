@@ -29,12 +29,14 @@ final class DateTime {
 		}
 
 		// Reject naive timestamps without timezone/Z/offset.
-		if ( ! preg_match( '/(Z|[+-]\d{2}:?\d{2})$/', $value ) ) {
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/', $value ) ) {
 			return Http::error( 'validation_error', __( 'Datetime must include a timezone.', 'cafe24' ), 400, array( 'fields' => array( 'datetime' ) ) );
 		}
 
 		try {
 			$dt = new \DateTimeImmutable( $value );
+			$errors = \DateTimeImmutable::getLastErrors();
+			if ( $errors && ( $errors["warning_count"] || $errors["error_count"] ) ) { throw new \RuntimeException("Invalid datetime"); }
 		} catch ( \Exception $e ) {
 			unset( $e );
 			return Http::error( 'validation_error', __( 'Invalid datetime.', 'cafe24' ), 400, array( 'fields' => array( 'datetime' ) ) );

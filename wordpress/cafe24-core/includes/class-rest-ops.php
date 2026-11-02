@@ -228,6 +228,9 @@ final class Rest_Ops {
 				'page'     => $request->get_param( 'page' ),
 				'per_page' => $request->get_param( 'per_page' ),
 				'status'   => $request->get_param( 'status' ),
+				'table_id' => $request->get_param( 'table_id' ),
+				'from' => $request->get_param( 'from' ),
+				'to' => $request->get_param( 'to' ),
 			)
 		);
 		if ( is_wp_error( $result ) ) {

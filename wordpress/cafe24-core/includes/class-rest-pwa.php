@@ -23,6 +23,16 @@ final class Rest_Pwa {
 	 */
 	public static function register(): void {
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
+		add_filter( 'rest_pre_serve_request', array( self::class, 'serve_javascript' ), 10, 4 );
+	}
+
+	/** Output JavaScript without REST JSON string serialization. */
+	public static function serve_javascript( $served, $result, $request, $server ) {
+		if ( '/cafe24/v1/pwa/sw.js' !== $request->get_route() || 200 !== $result->get_status() ) {
+			return $served;
+		}
+		echo $result->get_data(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted generated JavaScript.
+		return true;
 	}
 
 	/**
@@ -57,7 +67,8 @@ final class Rest_Pwa {
 	public static function service_worker( WP_REST_Request $request ): WP_REST_Response {
 		unset( $request );
 		$home  = esc_url_raw( home_url( '/' ) );
-		$staff = esc_url_raw( home_url( '/staff/' ) );
+		$staff_page = get_page_by_path( 'staff' );
+		$staff = esc_url_raw( $staff_page ? get_permalink( $staff_page ) : home_url( '/staff/' ) );
 		$shell = esc_url_raw( home_url( '/' ) );
 		$js    = self::sw_source( $home, $staff, $shell );
 		$response = new WP_REST_Response( $js, 200 );
@@ -85,20 +96,20 @@ final class Rest_Pwa {
 			'scope'            => $home,
 			'display'          => 'standalone',
 			'background_color' => '#f7f4fb',
-			'theme_color'      => '#1a5f4a',
+			'theme_color'      => '#8c35c9',
 			'lang'             => 'fa',
 			'dir'              => 'rtl',
 			'icons'            => array(
 				array(
-					'src'     => $icon_base . 'icon-192.svg',
+					'src'     => $icon_base . 'icon-192.png',
 					'sizes'   => '192x192',
-					'type'    => 'image/svg+xml',
+					'type'    => 'image/png',
 					'purpose' => 'any',
 				),
 				array(
-					'src'     => $icon_base . 'icon-512.svg',
+					'src'     => $icon_base . 'icon-512.png',
 					'sizes'   => '512x512',
-					'type'    => 'image/svg+xml',
+					'type'    => 'image/png',
 					'purpose' => 'any maskable',
 				),
 			),
@@ -131,59 +142,34 @@ final class Rest_Pwa {
 		$shell_js = wp_json_encode( array( $shell ) );
 		return <<<JS
 /* Cafe24 service worker — generated; public shell only. */
-const CACHE_PREFIX = 'cafe24-';
-const CACHE = 'cafe24-shell-v2';
+const CACHE_PREFIX = 'cafe24-' + new URL({$home_js}).pathname.replace(/[^a-z0-9]/gi, '_') + '-';
+const CACHE = CACHE_PREFIX + 'assets-v3';
 const HOME = {$home_js};
 const STAFF = {$staff_js};
-const SHELL = {$shell_js};
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then(async (cache) => {
-      try { await cache.addAll(SHELL); } catch (e) { /* shell optional */ }
-    }).then(() => self.skipWaiting())
-  );
-});
-
+const OFFLINE = '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cafe24 · Offline</title><body style="font:18px sans-serif;padding:32px;line-height:2"><h1>اتصال اینترنت قطع است</h1><p>سبد شما در همین مرورگر حفظ شده است. برای ثبت یا پیگیری سفارش دوباره متصل شوید.</p><p lang="en" dir="ltr">You are offline. Your cart stays on this device. Reconnect to place or track an order.</p><button onclick="location.reload()">تلاش دوباره / Retry</button></body></html>';
+self.addEventListener('install', (event) => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-function isPrivate(url) {
-  const u = new URL(url);
-  if (u.pathname.includes('/wp-json/')) return true;
-  if (u.pathname.includes('/wp-admin')) return true;
-  if (u.pathname.includes('/wp-login.php')) return true;
-  if (u.searchParams.has('table_token')) return true;
-  return false;
-}
-
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
-  if (isPrivate(req.url)) {
-    event.respondWith(fetch(req));
+  const u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== new URL(HOME).origin) return;
+  // Private HTML, REST (including plain permalinks), QR and WP auth always use network.
+  if (u.pathname.includes('/wp-admin') || u.pathname.includes('/wp-login.php') || u.pathname.includes('/wp-json/') || u.searchParams.has('rest_route') || u.searchParams.has('t') || u.searchParams.has('table')) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(fetch(req).catch(() => new Response(OFFLINE, {status: 503, headers: {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})));
     return;
   }
-  const dest = req.destination;
-  if (dest === 'script' || dest === 'style' || dest === 'font' || dest === 'image') {
-    event.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match(req);
-        const network = fetch(req).then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        }).catch(() => cached);
-        return cached || network;
-      })
-    );
-  }
+  if (!/\/wp-content\/(themes\/cafe24-theme|plugins\/cafe24-core)\/assets\/dist\//.test(u.pathname)) return;
+  event.respondWith(caches.open(CACHE).then(async cache => {
+    const cached = await cache.match(req);
+    if (cached) return cached;
+    const response = await fetch(req);
+    if (response.ok && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) await cache.put(req, response.clone());
+    return response;
+  }));
 });
-
 self.addEventListener('push', (event) => {
   let title = 'Cafe 24';
   let body = 'New staff event';
@@ -201,7 +187,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || STAFF;
+  const candidate = new URL((event.notification.data && event.notification.data.url) || STAFF, HOME);
+  const target = candidate.origin === new URL(HOME).origin && candidate.href.startsWith(HOME) ? candidate.href : STAFF;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {

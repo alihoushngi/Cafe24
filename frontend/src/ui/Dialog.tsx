@@ -9,6 +9,10 @@ import { cn } from "@/lib/cn";
 import { IconClose } from "./icons";
 import { IconButton } from "./IconButton";
 
+// Native dialog supplies modality/inert background; keep scroll locks safe for stacked dialogs.
+const openDialogs = new Set<HTMLDialogElement>();
+let previousOverflow = "";
+
 type Props = {
   open: boolean;
   title: string;
@@ -35,53 +39,31 @@ export function Dialog({
 
   useEffect(() => {
     const node = dialogRef.current;
-    if (!node) {
-      return;
-    }
-
-    if (open && !node.open) {
-      node.showModal();
-      document.documentElement.style.overflow = "hidden";
-    }
-    if (!open && node.open) {
-      node.close();
-      document.documentElement.style.overflow = "";
-      returnFocusRef?.current?.focus();
-    }
-
+    if (!node || !open) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTarget = returnFocusRef?.current ?? trigger;
+    if (!node.open) node.showModal();
+    if (openDialogs.size === 0) previousOverflow = document.documentElement.style.overflow;
+    openDialogs.add(node);
+    document.documentElement.style.overflow = "hidden";
     return () => {
-      document.documentElement.style.overflow = "";
+      if (node.open) node.close();
+      openDialogs.delete(node);
+      if (openDialogs.size === 0) document.documentElement.style.overflow = previousOverflow;
+      if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
     };
   }, [open, returnFocusRef]);
-
-  useEffect(() => {
-    const node = dialogRef.current;
-    if (!node) {
-      return;
-    }
-    const onCancel = (event: Event) => {
-      event.preventDefault();
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && node.open) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    node.addEventListener("cancel", onCancel);
-    node.addEventListener("keydown", onKeyDown);
-    return () => {
-      node.removeEventListener("cancel", onCancel);
-      node.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
 
   return (
     <dialog
       ref={dialogRef}
       className={cn("c24-dialog", variant === "sheet" && "c24-dialog--sheet")}
       aria-labelledby={titleId}
+      aria-modal="true"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === dialogRef.current) {
           onClose();

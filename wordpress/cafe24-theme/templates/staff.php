@@ -9,11 +9,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! is_user_logged_in() ) { auth_redirect(); exit; }
+if ( ! current_user_can( 'c24_view_orders' ) ) { wp_die( esc_html__( 'دسترسی کارکنان لازم است / Staff access required.', 'cafe24' ), '', array( 'response' => 403 ) ); }
+nocache_headers();
+if ( cafe24_theme_plugin_active() ) { cafe24_theme_enqueue_entry( 'staff', cafe24_theme_public_bootstrap( 'staff' ) ); }
 get_header();
-
-if ( ! is_user_logged_in() ) {
-	auth_redirect();
-}
 
 if ( ! cafe24_theme_plugin_active() ) {
 	echo '<main style="max-width:40rem;margin:2rem auto;padding:1.25rem;border:1px solid #d9d3e2;border-radius:16px;background:#fff;font-family:sans-serif;">';
@@ -31,7 +31,7 @@ if ( null === $assets || null === $assets['js'] ) {
 	return;
 }
 
-cafe24_theme_enqueue_entry( 'staff', cafe24_theme_public_bootstrap( 'staff' ) );
+
 ?>
 <div id="cafe24-root"></div>
 <?php

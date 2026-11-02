@@ -113,6 +113,20 @@ $bad = Events::append( null, null, null, 'test', null, null, null );
 remove_filter( 'cafe24_events_force_fail', '__return_true' );
 c24_assert( 'append returns error', is_wp_error( $bad ) );
 
+// Remove only this run's fixtures; no test products in the visible menu.
+foreach ( array( 'c24_notification_deliveries', 'c24_events', 'c24_order_items', 'c24_settlements' ) as $table_name ) {
+    if ( 'c24_notification_deliveries' === $table_name ) {
+        $wpdb->query( $wpdb->prepare( "DELETE n FROM {$wpdb->prefix}c24_notification_deliveries n JOIN {$wpdb->prefix}c24_events e ON e.id = n.event_id WHERE e.order_id = %d", $oid ) );
+    } else {
+        $wpdb->delete( $wpdb->prefix . $table_name, array( 'order_id' => $oid ) );
+    }
+}
+$wpdb->delete( $wpdb->prefix . 'c24_orders', array( 'id' => $oid ) );
+$wpdb->delete( $wpdb->prefix . 'c24_sessions', array( 'table_id' => $tid ) );
+$wpdb->delete( $wpdb->prefix . 'c24_tables', array( 'id' => $tid ) );
+if ( $pid ) wp_delete_post( $pid, true );
+if ( $cid ) wp_delete_term( $cid, 'c24_category' );
+
 if ( $failures > 0 ) {
 	echo "FAILED {$failures}\n";
 	exit( 1 );

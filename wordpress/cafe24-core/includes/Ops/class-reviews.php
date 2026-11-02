@@ -161,6 +161,18 @@ final class Reviews {
 			$where .= ' AND status = %s';
 			$values[] = $st;
 		}
+		if ( ! empty( $params['table_id'] ) ) {
+			$id = Validation::positive_int_id( $params['table_id'] );
+			if ( is_wp_error( $id ) ) { return $id; }
+			$where .= ' AND table_id = %d'; $values[] = $id;
+		}
+		foreach ( array( 'from' => '>=', 'to' => '<' ) as $key => $operator ) {
+			if ( ! empty( $params[$key] ) ) {
+				$date = DateTime::parse_iso8601( $params[$key] );
+				if ( is_wp_error( $date ) ) { return $date; }
+				$where .= " AND created_at {$operator} %s"; $values[] = $date->format( 'Y-m-d H:i:s' );
+			}
+		}
 		$count_sql = "SELECT COUNT(*) FROM {$wpdb->prefix}c24_reviews {$where}";
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$total = (int) ( empty( $values ) ? $wpdb->get_var( $count_sql ) : $wpdb->get_var( $wpdb->prepare( $count_sql, $values ) ) );

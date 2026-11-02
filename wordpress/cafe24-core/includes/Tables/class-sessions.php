@@ -71,6 +71,7 @@ final class Sessions {
 					'expires_at' => DateTime::mysql_utc_to_api( (string) $current['expires_at'] ),
 					'csrf_token' => Guest_Session::csrf_token_for( (string) $current['secret'] ),
 					'reused'     => true,
+					'session_ref' => (string) $current['id'],
 				);
 			}
 			if ( ! $confirm ) {
@@ -111,6 +112,7 @@ final class Sessions {
 			'expires_at' => $exp_api,
 			'csrf_token' => (string) $created['csrf_token'],
 			'reused'     => false,
+			'session_ref' => (string) $created['session_id'],
 		);
 	}
 
@@ -140,6 +142,7 @@ final class Sessions {
 				'id'    => (int) $session['table_id'],
 				'label' => (string) ( $session['table_label'] ?? '' ),
 			),
+			'session_ref' => (string) $session['id'],
 			'expires_at' => DateTime::mysql_utc_to_api( (string) $session['expires_at'] ),
 			'csrf_token' => (string) $session['csrf_token'],
 		);

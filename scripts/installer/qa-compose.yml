@@ -1,0 +1,28 @@
+# Disposable install fixture. No source mounts, no development site volumes.
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: cafeqa
+      MARIADB_USER: cafeqa
+      MARIADB_PASSWORD: local-qa-only
+      MARIADB_ROOT_PASSWORD: local-qa-root
+    volumes:
+      - qa_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    image: wordpress:6.7-php8.2-apache
+    entrypoint: ["bash", "-c", "a2enmod rewrite && exec apache2-foreground"]
+    ports: ["8081:80"]
+    volumes:
+      - qa_files:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  qa_db:
+  qa_files:

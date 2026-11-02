@@ -75,6 +75,17 @@ c24_assert( 'staff feed snapshot', ! is_wp_error( $feed ) && isset( $feed['curso
 $cfg = Push::public_config();
 c24_assert( 'push config shape', isset( $cfg['enabled'] ) );
 
+
+$filtered=Reviews::list_admin(array('table_id'=>$tid,'page'=>1,'per_page'=>20,'from'=>gmdate('c',time()-3600),'to'=>gmdate('c',time()+3600)));
+c24_assert('review date and table filters include fixture', !is_wp_error($filtered) && in_array($rid,array_column($filtered['items'],'id')));
+$future=Reviews::list_admin(array('table_id'=>$tid,'page'=>1,'per_page'=>20,'from'=>gmdate('c',time()+3600)));
+c24_assert('review date filter excludes old rows', !is_wp_error($future) && $future['total']===0);
+c24_assert('datetime rollover rejected', is_wp_error(\Cafe24\Support\DateTime::parse_iso8601('2026-02-31T00:00:00Z')));
+foreach(array(array('open'=>'false'),array('brand_name_fa'=>array()),array('call_cooldown_sec'=>-1)) as $invalid) {
+ $request=new WP_REST_Request('PATCH','/cafe24/v1/admin/settings');$request->set_header('content-type','application/json');$request->set_body(wp_json_encode($invalid));
+ c24_assert('invalid settings rejected',rest_do_request($request)->get_status()===400);
+}
+
 $wpdb->delete( $wpdb->prefix . 'c24_reviews', array( 'id' => $rid ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'c24_calls', array( 'table_id' => $tid ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'c24_sessions', array( 'table_id' => $tid ), array( '%d' ) );

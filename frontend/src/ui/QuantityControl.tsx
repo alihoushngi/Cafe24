@@ -9,6 +9,7 @@ type Props = {
   decreaseLabel: string;
   increaseLabel: string;
   label: string;
+  disabled?: boolean;
 };
 
 export function QuantityControl({
@@ -19,6 +20,7 @@ export function QuantityControl({
   decreaseLabel,
   increaseLabel,
   label,
+  disabled = false,
 }: Props) {
   const clampedMin = Math.min(min, max);
   const clampedMax = Math.max(min, max);
@@ -27,17 +29,17 @@ export function QuantityControl({
     <div className="c24-qty" role="group" aria-label={label}>
       <IconButton
         label={decreaseLabel}
-        disabled={value <= clampedMin}
+        disabled={disabled || value <= clampedMin}
         onClick={() => onChange(Math.max(clampedMin, value - 1))}
       >
         <IconMinus />
       </IconButton>
-      <span className="c24-qty__value" aria-live="polite">
+      <span className="c24-qty__value" aria-live="polite" aria-atomic="true" aria-label={`${label}: ${value}`}>
         {value}
       </span>
       <IconButton
         label={increaseLabel}
-        disabled={value >= clampedMax}
+        disabled={disabled || value >= clampedMax}
         onClick={() => onChange(Math.min(clampedMax, value + 1))}
       >
         <IconPlus />

@@ -23,6 +23,7 @@ final class Push_Delivery {
 	public const STATUS_SENT       = 'sent';
 	public const STATUS_FAILED     = 'failed';
 	public const STATUS_GONE       = 'gone';
+	public const STATUS_DEAD = 'dead';
 
 	public const MAX_ATTEMPTS = 8;
 	public const BATCH_SIZE   = 20;
@@ -46,6 +47,8 @@ final class Push_Delivery {
 	public static function register(): void {
 		add_action( 'cafe24_push_deliver', array( self::class, 'cron_tick' ) );
 		add_filter( 'cron_schedules', array( self::class, 'cron_schedules' ) );
+		add_action( 'wp_logout', array( self::class, 'logout' ) );
+		add_action( 'deleted_user', array( self::class, 'logout' ) );
 		if ( ! wp_next_scheduled( 'cafe24_push_deliver' ) ) {
 			wp_schedule_event( time() + 30, 'cafe24_every_minute', 'cafe24_push_deliver' );
 		}
@@ -86,71 +89,47 @@ final class Push_Delivery {
 	 * Enqueue deliveries for one event to all active subscriptions.
 	 */
 	public static function enqueue_for_event( int $event_id ): void {
-		if ( $event_id < 1 || ! Push::is_enabled() ) {
-			return;
-		}
-		global $wpdb;
-		$subs = $wpdb->get_col( 'SELECT id FROM ' . $wpdb->prefix . 'c24_push_subscriptions' );
-		if ( ! is_array( $subs ) || empty( $subs ) ) {
-			return;
-		}
-		$now = DateTime::utc_now_mysql();
-		foreach ( $subs as $sid ) {
-			$wpdb->query(
-				$wpdb->prepare(
-					'INSERT IGNORE INTO ' . $wpdb->prefix . 'c24_notification_deliveries
-					(event_id, subscription_id, status, attempts, next_attempt_at, locked_until, last_error_code, created_at)
-					VALUES (%d, %d, %s, 0, %s, NULL, NULL, %s)',
-					$event_id,
-					(int) $sid,
-					self::STATUS_PENDING,
-					$now,
-					$now
-				)
-			);
-		}
+		if ( $event_id < 1 ) { return; }
+		self::reconcile_recent_events( 500, $event_id );
 	}
 
-	/**
-	 * Backfill deliveries for recent events missing outbox rows.
-	 */
-	public static function reconcile_recent_events( int $limit = 100 ): int {
-		if ( ! Push::is_enabled() ) {
-			return 0;
-		}
+	/** Part of the caller's order/call transaction: no commit-to-enqueue crash gap. */
+	public static function enqueue_transactional( int $event_id ): bool {
 		global $wpdb;
-		$limit = max( 1, min( 500, $limit ) );
-		$ids   = $wpdb->get_col(
-			$wpdb->prepare(
-				'SELECT e.id FROM ' . $wpdb->prefix . 'c24_events e
-				WHERE e.type IN (%s, %s, %s)
-				ORDER BY e.id DESC LIMIT %d',
-				'order_created',
-				'call_opened',
-				'call_status',
-				$limit
-			)
-		);
-		$count = 0;
-		if ( is_array( $ids ) ) {
-			foreach ( array_reverse( $ids ) as $eid ) {
-				$before = (int) $wpdb->get_var(
-					$wpdb->prepare(
-						'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'c24_notification_deliveries WHERE event_id = %d',
-						(int) $eid
-					)
-				);
-				self::enqueue_for_event( (int) $eid );
-				$after = (int) $wpdb->get_var(
-					$wpdb->prepare(
-						'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'c24_notification_deliveries WHERE event_id = %d',
-						(int) $eid
-					)
-				);
-				$count += max( 0, $after - $before );
-			}
-		}
-		return $count;
+		$p = $wpdb->prefix;
+		$now = DateTime::utc_now_mysql();
+		$sql = "INSERT IGNORE INTO {$p}c24_notification_deliveries (event_id,subscription_id,status,attempts,next_attempt_at,created_at)
+			SELECT e.id,s.id,'pending',0,%s,%s FROM {$p}c24_events e
+			INNER JOIN {$p}c24_push_subscriptions s ON s.created_at <= e.created_at
+			WHERE e.id=%d AND e.type IN ('order_created','call_opened')";
+		return false !== $wpdb->query( $wpdb->prepare( $sql, $now, $now, $event_id ) );
+	}
+
+	/** Fill missing event/subscription pairs, never a cursor based on commit order.
+	 * Notifications older than 2 minutes are intentionally not replayed; polling owns state.
+	 */
+	public static function reconcile_recent_events( int $limit = 100, int $event_id = 0 ): int {
+		global $wpdb;
+		$p = $wpdb->prefix;
+		$now = DateTime::utc_now_mysql();
+		$since = gmdate( 'Y-m-d H:i:s', time() - 120 );
+		$sql = "INSERT IGNORE INTO {$p}c24_notification_deliveries (event_id,subscription_id,status,attempts,next_attempt_at,created_at)
+			SELECT e.id,s.id,'pending',0,%s,%s FROM {$p}c24_events e
+			INNER JOIN {$p}c24_push_subscriptions s ON s.created_at <= e.created_at
+			LEFT JOIN {$p}c24_notification_deliveries d ON d.event_id=e.id AND d.subscription_id=s.id
+			WHERE d.id IS NULL AND e.created_at >= %s AND e.type IN ('order_created','call_opened')";
+		$args = array( $now, $now, $since );
+		if ( $event_id ) { $sql .= ' AND e.id = %d'; $args[] = $event_id; }
+		$sql .= ' ORDER BY e.id,s.id LIMIT %d';
+		$args[] = max( 1, min( 500, $limit ) );
+		$count = $wpdb->query( $wpdb->prepare( $sql, $args ) );
+		return false === $count ? 0 : (int) $count;
+	}
+
+	/** Shared-device safety: logout revokes all this account's push subscriptions. */
+	public static function logout( int $user_id ): void {
+		global $wpdb;
+		$wpdb->delete( $wpdb->prefix . 'c24_push_subscriptions', array( 'user_id' => $user_id ), array( '%d' ) );
 	}
 
 	/**
@@ -159,206 +138,65 @@ final class Push_Delivery {
 	 * @return array{processed:int,sent:int,failed:int,gone:int}
 	 */
 	public static function process_batch( int $limit = self::BATCH_SIZE ): array {
-		$stats = array(
-			'processed' => 0,
-			'sent'      => 0,
-			'failed'    => 0,
-			'gone'      => 0,
-		);
-		if ( ! Push::is_enabled() && null === self::$transport ) {
-			return $stats;
-		}
-		$claimed = self::claim_batch( $limit );
-		foreach ( $claimed as $row ) {
-			$result = self::process_one( $row );
+		$stats = array( 'processed' => 0, 'sent' => 0, 'failed' => 0, 'gone' => 0 );
+		if ( ! Push::transport_ready() && null === self::$transport ) { return $stats; }
+		$deadline = microtime( true ) + 20;
+		for ( $i = 0; $i < max( 1, min( 50, $limit ) ) && microtime( true ) < $deadline; ++$i ) {
+			// Claim just in time: later jobs cannot lose their lease while waiting in this batch.
+			$claimed = self::claim_batch( 1 );
+			if ( ! $claimed ) { break; }
+			$result = self::process_one( $claimed[0] );
 			++$stats['processed'];
-			if ( isset( $stats[ $result ] ) ) {
-				++$stats[ $result ];
-			}
+			if ( isset( $stats[$result] ) ) { ++$stats[$result]; }
 		}
 		return $stats;
 	}
 
-	/**
-	 * @return list<array<string,mixed>>
-	 */
+	/** Atomic claim with lease recovery and a fencing token for completion. */
 	public static function claim_batch( int $limit ): array {
 		global $wpdb;
-		$limit = max( 1, min( 50, $limit ) );
-		$now   = DateTime::utc_now_mysql();
+		$t = $wpdb->prefix . 'c24_notification_deliveries';
+		$now = DateTime::utc_now_mysql();
 		$lease = gmdate( 'Y-m-d H:i:s', time() + self::LEASE_SEC );
-		$table = $wpdb->prefix . 'c24_notification_deliveries';
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$ids = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT id FROM {$table}
-				WHERE status IN (%s, %s)
-				AND (next_attempt_at IS NULL OR next_attempt_at <= %s)
-				AND (locked_until IS NULL OR locked_until < %s)
-				ORDER BY id ASC LIMIT %d",
-				self::STATUS_PENDING,
-				self::STATUS_FAILED,
-				$now,
-				$now,
-				$limit
-			)
-		);
+		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET status='dead',locked_until=NULL,claim_token=NULL,next_attempt_at=NULL WHERE status='processing' AND attempts >= 8 AND locked_until < %s", $now ) );
+		$eligible = "attempts < 8 AND (locked_until IS NULL OR locked_until < %s) AND (status='pending' OR status='processing' OR (status='failed' AND next_attempt_at IS NOT NULL AND next_attempt_at <= %s))";
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE {$eligible} ORDER BY id LIMIT %d", $now, $now, max( 1, min( 50, $limit ) ) ) );
 		$out = array();
-		if ( ! is_array( $ids ) ) {
-			return $out;
-		}
-		foreach ( $ids as $id ) {
-			$updated = $wpdb->query(
-				$wpdb->prepare(
-					"UPDATE {$table} SET status = %s, locked_until = %s
-					WHERE id = %d AND (locked_until IS NULL OR locked_until < %s)
-					AND status IN (%s, %s)",
-					self::STATUS_PROCESSING,
-					$lease,
-					(int) $id,
-					$now,
-					self::STATUS_PENDING,
-					self::STATUS_FAILED
-				)
-			);
-			if ( 1 !== (int) $updated ) {
-				continue;
-			}
-			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", (int) $id ), ARRAY_A );
-			if ( is_array( $row ) ) {
-				$out[] = $row;
+		foreach ( (array) $ids as $id ) {
+			$token = bin2hex( random_bytes( 16 ) );
+			$changed = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET status='processing',attempts=attempts+1,locked_until=%s,claim_token=%s WHERE id=%d AND {$eligible}", $lease, $token, $id, $now, $now ) );
+			if ( 1 === (int) $changed ) {
+				$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id=%d AND claim_token=%s", $id, $token ), ARRAY_A );
+				if ( $row ) { $out[] = $row; }
 			}
 		}
 		return $out;
 	}
 
-	/**
-	 * @param array<string, mixed> $row Delivery row.
-	 * @return string sent|failed|gone
-	 */
+	/** @param array<string,mixed> $row Claimed delivery. */
 	public static function process_one( array $row ): string {
 		global $wpdb;
-		$table = $wpdb->prefix . 'c24_notification_deliveries';
-		$id    = (int) $row['id'];
-		$sid   = (int) $row['subscription_id'];
-		$eid   = (int) $row['event_id'];
-		$attempts = (int) $row['attempts'] + 1;
-
-		$sub = $wpdb->get_row(
-			$wpdb->prepare( 'SELECT * FROM ' . $wpdb->prefix . 'c24_push_subscriptions WHERE id = %d', $sid ),
-			ARRAY_A
+		$t = $wpdb->prefix . 'c24_notification_deliveries';
+		$owner = $wpdb->get_var( $wpdb->prepare( "SELECT claim_token FROM {$t} WHERE id=%d AND status='processing' AND locked_until > %s", $row['id'], DateTime::utc_now_mysql() ) );
+		if ( ! is_string( $owner ) || ! hash_equals( $owner, (string) $row['claim_token'] ) ) { return 'failed'; }
+		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}c24_push_subscriptions WHERE id=%d", $row['subscription_id'] ), ARRAY_A );
+		if ( ! $sub || ! user_can( (int) $sub['user_id'], 'c24_view_orders' ) ) {
+			$result = array( 'gone' => true );
+		} else {
+			$result = self::send( $sub, self::build_payload( (int) $row['event_id'] ) );
+		}
+		$attempts = (int) $row['attempts'];
+		$status = ! empty( $result['ok'] ) ? self::STATUS_SENT : ( ! empty( $result['gone'] ) ? self::STATUS_GONE : ( ! empty( $result['retry'] ) && $attempts < self::MAX_ATTEMPTS ? self::STATUS_FAILED : self::STATUS_DEAD ) );
+		$next = self::STATUS_FAILED === $status ? gmdate( 'Y-m-d H:i:s', time() + min( 3600, 15 * ( 2 ** $attempts ) ) ) : null;
+		$updated = $wpdb->update( $t,
+			array( 'status' => $status, 'attempts' => $attempts, 'next_attempt_at' => $next, 'locked_until' => null, 'claim_token' => null, 'last_error_code' => ! empty( $result['ok'] ) ? null : substr( (string) ( $result['error'] ?? 'send_failed' ), 0, 64 ) ),
+			array( 'id' => (int) $row['id'], 'claim_token' => (string) $row['claim_token'], 'status' => self::STATUS_PROCESSING )
 		);
-		if ( ! is_array( $sub ) ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => self::STATUS_GONE,
-					'attempts'        => $attempts,
-					'locked_until'    => null,
-					'last_error_code' => 'subscription_missing',
-				),
-				array( 'id' => $id ),
-				array( '%s', '%d', '%s', '%s' ),
-				array( '%d' )
-			);
-			return 'gone';
+		if ( 1 === (int) $updated && $sub ) {
+			if ( self::STATUS_GONE === $status ) { $wpdb->delete( $wpdb->prefix . 'c24_push_subscriptions', array( 'id' => (int) $sub['id'] ) ); }
+			if ( self::STATUS_SENT === $status ) { $wpdb->update( $wpdb->prefix . 'c24_push_subscriptions', array( 'last_success_at' => DateTime::utc_now_mysql() ), array( 'id' => (int) $sub['id'] ) ); }
 		}
-
-		$safe = Push_Endpoint_Guard::assert_safe_url( (string) $sub['endpoint'] );
-		if ( is_wp_error( $safe ) ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => self::STATUS_GONE,
-					'attempts'        => $attempts,
-					'locked_until'    => null,
-					'last_error_code' => 'endpoint_blocked',
-				),
-				array( 'id' => $id ),
-				array( '%s', '%d', '%s', '%s' ),
-				array( '%d' )
-			);
-			$wpdb->delete( $wpdb->prefix . 'c24_push_subscriptions', array( 'id' => $sid ), array( '%d' ) );
-			return 'gone';
-		}
-
-		$payload = self::build_payload( $eid );
-		$result  = self::send( $sub, $payload );
-
-		if ( ! empty( $result['gone'] ) ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => self::STATUS_GONE,
-					'attempts'        => $attempts,
-					'locked_until'    => null,
-					'last_error_code' => 'gone',
-				),
-				array( 'id' => $id ),
-				array( '%s', '%d', '%s', '%s' ),
-				array( '%d' )
-			);
-			$wpdb->delete( $wpdb->prefix . 'c24_push_subscriptions', array( 'id' => $sid ), array( '%d' ) );
-			return 'gone';
-		}
-
-		if ( ! empty( $result['ok'] ) ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => self::STATUS_SENT,
-					'attempts'        => $attempts,
-					'locked_until'    => null,
-					'last_error_code' => null,
-					'next_attempt_at' => null,
-				),
-				array( 'id' => $id ),
-				array( '%s', '%d', '%s', '%s', '%s' ),
-				array( '%d' )
-			);
-			$wpdb->update(
-				$wpdb->prefix . 'c24_push_subscriptions',
-				array( 'last_success_at' => DateTime::utc_now_mysql() ),
-				array( 'id' => $sid ),
-				array( '%s' ),
-				array( '%d' )
-			);
-			return 'sent';
-		}
-
-		$error = isset( $result['error'] ) ? substr( (string) $result['error'], 0, 64 ) : 'send_failed';
-		if ( $attempts >= self::MAX_ATTEMPTS || empty( $result['retry'] ) ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => self::STATUS_FAILED,
-					'attempts'        => $attempts,
-					'locked_until'    => null,
-					'last_error_code' => $error,
-					'next_attempt_at' => null,
-				),
-				array( 'id' => $id ),
-				array( '%s', '%d', '%s', '%s', '%s' ),
-				array( '%d' )
-			);
-			return 'failed';
-		}
-
-		$delay = min( 3600, (int) pow( 2, min( 8, $attempts ) ) );
-		$wpdb->update(
-			$table,
-			array(
-				'status'          => self::STATUS_FAILED,
-				'attempts'        => $attempts,
-				'locked_until'    => null,
-				'last_error_code' => $error,
-				'next_attempt_at' => gmdate( 'Y-m-d H:i:s', time() + $delay ),
-			),
-			array( 'id' => $id ),
-			array( '%s', '%d', '%s', '%s', '%s' ),
-			array( '%d' )
-		);
-		return 'failed';
+		return self::STATUS_SENT === $status ? 'sent' : ( self::STATUS_GONE === $status ? 'gone' : 'failed' );
 	}
 
 	/**
@@ -374,13 +212,13 @@ final class Push_Delivery {
 		);
 		$type = is_array( $row ) ? (string) $row['type'] : 'event';
 		$is_call = str_starts_with( $type, 'call_' );
-		$title   = $is_call ? 'Cafe24 call' : 'Cafe24 order';
-		$body    = $is_call ? 'New waiter call' : 'New hall order';
+		$title   = $is_call ? 'کافه ۲۴ · فراخوان / Call' : 'کافه ۲۴ · سفارش / Order';
+		$body    = $is_call ? 'فراخوان تازه گارسون / New waiter call' : 'سفارش تازه سالن / New hall order';
 		return array(
 			'title' => $title,
 			'body'  => $body,
 			'tag'   => 'cafe24-event-' . $event_id,
-			'url'   => home_url( '/staff/' ),
+			'url'   => ( $staff_page = get_page_by_path( 'staff' ) ) ? get_permalink( $staff_page ) : home_url( '/staff/' ),
 		);
 	}
 
@@ -409,7 +247,9 @@ final class Push_Delivery {
 					'privateKey' => (string) CAFE24_VAPID_PRIVATE_KEY,
 				),
 			);
-			$web_push = new \Minishlink\WebPush\WebPush( $auth );
+			$options = Push_Endpoint_Guard::connection_options( (string) $sub['endpoint'] );
+			if ( is_wp_error( $options ) ) { return array( 'ok' => false, 'retry' => false, 'error' => 'endpoint_blocked' ); }
+			$web_push = new \Minishlink\WebPush\WebPush( $auth, array(), 10, $options );
 			$web_push->setReuseVAPIDHeaders( true );
 			$web_push->setAutomaticPadding( true );
 			$subscription = \Minishlink\WebPush\Subscription::create(

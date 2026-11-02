@@ -26,9 +26,25 @@ define( 'CAFE24_TABLE_TOKEN_KEY', 'paste-base64-here' );
 
 HTTP cookies without `Secure` are allowed **only** for documented localhost hosts (`localhost`, `127.0.0.1`, `::1`). Production must use HTTPS.
 
-## VAPID (future Push — not implemented in task 03)
+## VAPID (implemented Web Push)
 
-- Generate a VAPID key pair with a standard Web Push library when task 09/22 starts.
-- Store **private** key only in server env / wp-config — never in frontend build, git, or GET settings forms.
-- Public key may be exposed via a dedicated staff endpoint later.
-- Until then, push is disabled; polling remains the operational path.
+The fresh installer generates a unique key pair in `cafe24-secrets.php` automatically.
+For an existing WordPress site, run this once with PHP 8.2+ in the activated plugin directory:
+
+```bash
+php -r 'require "vendor/autoload.php"; echo json_encode(\Minishlink\WebPush\VAPID::createVapidKeys(), JSON_PRETTY_PRINT), PHP_EOL;'
+```
+
+Store the returned values privately in `wp-config.php` (never commit actual values):
+
+```php
+define('CAFE24_VAPID_PUBLIC_KEY', 'publicKey-from-generator');
+define('CAFE24_VAPID_PRIVATE_KEY', 'privateKey-from-generator');
+define('CAFE24_VAPID_SUBJECT', 'https://YOUR-DOMAIN');
+```
+
+Back up these keys with the database and QR key. Never regenerate on upgrade.
+HTTPS, outgoing HTTPS/cURL and a real minute cron are required. Subscribe from
+an authenticated staff device. iOS 16.4+ requires launching the installed Home Screen app.
+Polling remains the live panel source of truth. Locked-device delivery must be
+accepted on actual devices; OS/browser restrictions prevent guaranteed delivery.

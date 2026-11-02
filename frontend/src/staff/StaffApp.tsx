@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppChrome } from "@/app/AppChrome";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatPriceToman, formatDateTime } from "@/locale/format";
+import { formatPriceToman, formatDateTime, stateLabel, tehranInputToUtc } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
@@ -45,6 +45,7 @@ type OrderDetail = FeedOrder & {
 type FeedCall = {
   id: number | string;
   table_id: number | string;
+  table_label?: string;
   status: string;
   created_at: string;
 };
@@ -74,7 +75,10 @@ export function StaffApp() {
   const [historyTotalPages, setHistoryTotalPages] = useState(1);
   const [filterTable, setFilterTable] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
-  const [cursor, setCursor] = useState(0);
+  const [filterFrom, setFilterFrom] = useState("");
+  const [filterTo, setFilterTo] = useState("");
+  const [lastSync, setLastSync] = useState<Date | null>(null);
+  const polling = useRef(false);
   const [truncated, setTruncated] = useState<{ orders: boolean; calls: boolean }>({
     orders: false,
     calls: false,
@@ -103,7 +107,7 @@ export function StaffApp() {
       }>("staff/feed?after_event_id=0");
       setOrders(res.data.snapshot?.orders ?? []);
       setCalls(res.data.snapshot?.calls ?? []);
-      setCursor(res.data.cursor ?? 0);
+      setLastSync(new Date());
       setTruncated(res.data.truncated ?? { orders: false, calls: false });
     } catch (e) {
       const err = e as ApiError;
@@ -120,36 +124,27 @@ export function StaffApp() {
   useEffect(() => {
     if (tab !== "live") return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 5000;
     const poll = async () => {
-      if (document.visibilityState === "hidden") return;
+      if (polling.current || cancelled) return;
+      if (document.hidden) { timer = setTimeout(poll, 15000); return; }
+      polling.current = true;
       try {
-        const res = await staffGet<{
-          events: Array<{ id: number; type: string }>;
-          cursor: number;
-          snapshot?: { orders: FeedOrder[]; calls: FeedCall[] };
-        }>(`staff/feed?after_event_id=${cursor}`);
-        if (cancelled) return;
-        if (res.data.snapshot) {
-          setOrders(res.data.snapshot.orders ?? []);
-          setCalls(res.data.snapshot.calls ?? []);
-        } else if ((res.data.events?.length ?? 0) > 0) {
-          await loadSnapshot();
-          return;
+        const res = await staffGet<{ snapshot: { orders: FeedOrder[]; calls: FeedCall[] } }>("staff/feed?after_event_id=0");
+        if (!cancelled) {
+          setOrders(res.data.snapshot.orders); setCalls(res.data.snapshot.calls);
+          setLastSync(new Date()); setError(null); delay = 5000;
         }
-        setCursor(res.data.cursor ?? cursor);
       } catch (e) {
-        const err = e as ApiError;
-        if (err.code === "requires_full_refresh") {
-          await loadSnapshot();
-        }
-      }
+        if (!cancelled) { setError((e as ApiError).message || "Connection lost"); delay = Math.min(delay * 2, 30000); }
+      } finally { polling.current = false; if (!cancelled) timer = setTimeout(poll, delay); }
     };
-    const id = window.setInterval(() => void poll(), 3000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [tab, cursor, loadSnapshot]);
+    const visible = () => { if (!document.hidden) { clearTimeout(timer); void poll(); } };
+    timer = setTimeout(poll, 5000);
+    document.addEventListener("visibilitychange", visible);
+    return () => { cancelled = true; clearTimeout(timer); document.removeEventListener("visibilitychange", visible); };
+  }, [tab]);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -160,6 +155,8 @@ export function StaffApp() {
       if (filterTable.trim() && /^\d+$/.test(filterTable.trim())) {
         params.set("table_id", filterTable.trim());
       }
+      if (filterFrom) params.set("from", tehranInputToUtc(filterFrom));
+      if (filterTo) params.set("to", tehranInputToUtc(filterTo));
       const res = await staffGet<FeedOrder[]>(`staff/orders?${params.toString()}`);
       setHistory(Array.isArray(res.data) ? res.data : []);
       setHistoryTotalPages(res.meta?.total_pages ?? 1);
@@ -167,7 +164,7 @@ export function StaffApp() {
       const err = e as ApiError;
       pushToast(err.message || err.code, "danger");
     }
-  }, [historyPage, filterStatus, filterTable, pushToast]);
+  }, [historyPage, filterStatus, filterTable, filterFrom, filterTo, pushToast]);
 
   useEffect(() => {
     if (tab !== "history") return;
@@ -285,7 +282,7 @@ export function StaffApp() {
           <div>
             <strong>{o.public_code}</strong>
             <p className="c24-muted">
-              {locale === "fa" ? "میز" : "Table"} {tableLabel(o)} · {o.status} · {o.payment_status}
+              {locale === "fa" ? "میز" : "Table"} {tableLabel(o)} · {stateLabel(locale, o.status)} · {stateLabel(locale, o.payment_status)}
             </p>
             <p>{formatPriceToman(locale, Number(o.total_toman) || 0)}</p>
             {o.created_at ? (
@@ -304,7 +301,7 @@ export function StaffApp() {
             </Button>
             {live && next ? (
               <Button loading={busyId === id} onClick={() => void advanceOrder(o)}>
-                {next}
+                {stateLabel(locale, next)}
               </Button>
             ) : null}
             {live && o.status !== "cancelled" && o.status !== "served" ? (
@@ -342,7 +339,7 @@ export function StaffApp() {
                 <ol className="c24-status-steps">
                   {detail.events.map((ev) => (
                     <li key={ev.id} className="is-done">
-                      {ev.type}: {ev.from_state ?? "∅"} → {ev.to_state ?? "∅"}{" "}
+                      {stateLabel(locale, ev.type)}: {stateLabel(locale, ev.from_state ?? "—")} → {stateLabel(locale, ev.to_state ?? "—")}{" "}
                       <span className="c24-muted">{formatDateTime(locale, new Date(ev.created_at))}</span>
                     </li>
                   ))}
@@ -360,6 +357,7 @@ export function StaffApp() {
       title={t("entryStaff")}
       subtitle={locale === "fa" ? "سفارش‌ها و فراخوان‌های زنده" : "Live orders and calls"}
     >
+      {window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
       <nav className="c24-panel-nav" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
         <Button variant={tab === "live" ? "primary" : "secondary"} onClick={() => setTab("live")}>
           {locale === "fa" ? "زنده" : "Live"}
@@ -399,6 +397,7 @@ export function StaffApp() {
         </Button>
       </nav>
 
+      <p className="c24-sync" role="status">{lastSync ? `${locale === "fa" ? "آخرین همگام‌سازی" : "Last synced"}: ${formatDateTime(locale, lastSync)}` : locale === "fa" ? "در حال اتصال…" : "Connecting…"}</p>
       {loading ? <Skeleton lines={4} block /> : null}
       {error ? (
         <ErrorState
@@ -408,7 +407,7 @@ export function StaffApp() {
         />
       ) : null}
 
-      {tab === "live" && !loading && !error ? (
+      {tab === "live" && !loading ? (
         <>
           {truncated.orders || truncated.calls ? (
             <p className="c24-lab-note" role="status">
@@ -430,9 +429,9 @@ export function StaffApp() {
                   <li key={String(c.id)} className="c24-cart-row">
                     <div>
                       <strong>
-                        {locale === "fa" ? "میز" : "Table"} {String(c.table_id)}
+                        {locale === "fa" ? "میز" : "Table"} {c.table_label || String(c.table_id)}
                       </strong>
-                      <p className="c24-muted">{c.status}</p>
+                      <p className="c24-muted">{stateLabel(locale, c.status)} · {formatDateTime(locale, new Date(c.created_at))}</p>
                     </div>
                     <div className="c24-row">
                       {c.status === "open" ? (
@@ -495,11 +494,13 @@ export function StaffApp() {
                 <option value="">{locale === "fa" ? "همه" : "All"}</option>
                 {["submitted", "accepted", "preparing", "served", "cancelled"].map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {stateLabel(locale, s)}
                   </option>
                 ))}
               </select>
             </label>
+            <Input type="datetime-local" label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"} value={filterFrom} onChange={e => { setFilterFrom(e.target.value); setHistoryPage(1); }} />
+            <Input type="datetime-local" label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"} value={filterTo} onChange={e => { setFilterTo(e.target.value); setHistoryPage(1); }} />
             <Button variant="secondary" onClick={() => void loadHistory()}>
               {t("retry")}
             </Button>

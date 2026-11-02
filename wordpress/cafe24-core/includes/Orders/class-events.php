@@ -63,6 +63,9 @@ final class Events {
 		if ( $id < 1 ) {
 			return Http::error( 'temporarily_unavailable', __( 'Could not record event.', 'cafe24' ), 503 );
 		}
+		if ( in_array( $type, array( 'order_created', 'call_opened' ), true ) && ! \Cafe24\Ops\Push_Delivery::enqueue_transactional( $id ) ) {
+			return Http::error( 'temporarily_unavailable', __( 'Could not queue staff notification.', 'cafe24' ), 503 );
+		}
 		return $id;
 	}
 

@@ -8,6 +8,7 @@ export type CartLine = {
   quantity: number;
   note: string;
   available: boolean;
+  imageUrl?: string | undefined;
   /** Server-reported price conflict awaiting confirm */
   priceConflict?: { expected: number; current: number } | null;
   unavailableReason?: "missing" | "unavailable" | null;
@@ -94,6 +95,7 @@ function lineFromProduct(
     quantity,
     note: note.trim(),
     available: product.available,
+    imageUrl: product.image?.url,
     priceConflict: null,
     unavailableReason: null,
   };
@@ -145,6 +147,7 @@ export function addLine(
       quantity: merged,
       note: current.note,
       available: product.available,
+    imageUrl: product.image?.url,
       priceConflict: null,
       unavailableReason: null,
     };

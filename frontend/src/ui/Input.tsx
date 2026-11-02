@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
@@ -8,7 +8,8 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export function Input({ id, label, hint, error, className, ...rest }: Props) {
-  const inputId = id ?? rest.name ?? "c24-input";
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
 
@@ -20,9 +21,9 @@ export function Input({ id, label, hint, error, className, ...rest }: Props) {
       <input
         id={inputId}
         className={cn("c24-input", className)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={[hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined}
         {...rest}
+        aria-invalid={error ? true : rest["aria-invalid"]}
+        aria-describedby={[rest["aria-describedby"], hint && !error ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined}
       />
       {hint && !error ? (
         <p id={hintId} className="c24-field__hint c24-muted">

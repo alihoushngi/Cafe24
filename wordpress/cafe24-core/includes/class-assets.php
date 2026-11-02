@@ -61,14 +61,17 @@ final class Assets {
 
 		$item = $manifest[ $key ];
 		$file = isset( $item['file'] ) && is_string( $item['file'] ) ? $item['file'] : null;
-		$css  = array();
-		if ( isset( $item['css'] ) && is_array( $item['css'] ) ) {
-			foreach ( $item['css'] as $css_file ) {
-				if ( is_string( $css_file ) && '' !== $css_file ) {
-					$css[] = $css_file;
-				}
+		$css = array();
+		$seen = array();
+		$visit = static function ( string $node ) use ( &$visit, &$css, &$seen, $manifest ): void {
+			if ( isset( $seen[$node] ) || ! isset( $manifest[$node] ) ) { return; }
+			$seen[$node] = true;
+			foreach ( $manifest[$node]['imports'] ?? array() as $child ) { $visit( $child ); }
+			foreach ( $manifest[$node]['css'] ?? array() as $asset ) {
+				if ( is_string( $asset ) && ! in_array( $asset, $css, true ) ) { $css[] = $asset; }
 			}
-		}
+		};
+		$visit( $key );
 
 		return array(
 			'js'  => $file,

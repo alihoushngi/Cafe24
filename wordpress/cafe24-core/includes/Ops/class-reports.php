@@ -134,7 +134,7 @@ final class Reports {
 			$sold_sql .= ' AND o.table_id = %d';
 			$vals[] = $range['table_id'];
 		}
-		$sold_sql .= ' GROUP BY i.product_id ORDER BY qty DESC, name_fa ASC LIMIT 100';
+		$sold_sql .= ' GROUP BY i.product_id ORDER BY qty DESC, name_fa ASC';
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$sold_rows = $wpdb->get_results( $wpdb->prepare( $sold_sql, $vals ), ARRAY_A );
 		$qty_by_id = array();
@@ -155,7 +155,7 @@ final class Reports {
 		$ptype = Post_Types::PRODUCT;
 		$active = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' ORDER BY post_title ASC LIMIT 500",
+				"SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' ORDER BY post_title ASC",
 				$ptype
 			),
 			ARRAY_A
@@ -184,7 +184,7 @@ final class Reports {
 		$least = array_slice( $least, 0, 100 );
 
 		return array(
-			'popular'     => $popular,
+			'popular'     => array_slice( $popular, 0, 100 ),
 			'least'       => $least,
 			'from'        => DateTime::mysql_utc_to_api( $range['from'] ),
 			'to'          => DateTime::mysql_utc_to_api( $range['to'] ),
@@ -362,7 +362,7 @@ final class Reports {
 			$sql .= ' AND table_id = %d';
 			$vals[] = $range['table_id'];
 		}
-		$sql .= ' ORDER BY created_at ASC LIMIT 20000';
+		$sql .= ' ORDER BY created_at ASC';
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$rows = $wpdb->get_col( $wpdb->prepare( $sql, $vals ) );
 		$tz   = new \DateTimeZone( 'Asia/Tehran' );

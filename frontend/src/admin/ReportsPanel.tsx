@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatNumber, formatPriceToman } from "@/locale/format";
+import { formatNumber, formatPriceToman, utcToTehranInput, tehranInputToUtc } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
 import { Input } from "@/ui/Input";
 import { Skeleton } from "@/ui/Skeleton";
 import { useToast } from "@/ui/Toast";
-import { restBase, staffGet, type ApiError } from "@/api/client";
+import { apiUrl, staffGet, type ApiError } from "@/api/client";
 
 type Summary = {
   order_count: number;
@@ -53,8 +53,8 @@ export function ReportsPanel({ tables }: Props) {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
   const initial = useMemo(() => tehranTodayRange(), []);
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
+  const [from, setFrom] = useState(utcToTehranInput(initial.from));
+  const [to, setTo] = useState(utcToTehranInput(initial.to));
   const [tableId, setTableId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export function ReportsPanel({ tables }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const q = new URLSearchParams({ from, to });
+      const q = new URLSearchParams({ from: tehranInputToUtc(from), to: tehranInputToUtc(to) });
       if (tableId) q.set("table_id", tableId);
       const [s, p, h] = await Promise.all([
         staffGet<Summary>(`admin/reports/summary?${q}`),
@@ -93,10 +93,10 @@ export function ReportsPanel({ tables }: Props) {
 
   async function downloadCsv(type: "summary" | "products" | "hourly") {
     try {
-      const q = new URLSearchParams({ from, to, type });
+      const q = new URLSearchParams({ from: tehranInputToUtc(from), to: tehranInputToUtc(to), type });
       if (tableId) q.set("table_id", tableId);
       const nonce = window.cafe24Bootstrap?.nonce ?? "";
-      const res = await fetch(`${restBase()}admin/reports/export?${q}`, {
+      const res = await fetch(apiUrl(`admin/reports/export?${q}`), {
         credentials: "same-origin",
         headers: {
           "X-WP-Nonce": nonce,
@@ -134,12 +134,14 @@ export function ReportsPanel({ tables }: Props) {
       </p>
       <div className="c24-row">
         <Input
-          label={locale === "fa" ? "از (ISO)" : "From (ISO)"}
+          label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"}
+          type="datetime-local"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
         <Input
-          label={locale === "fa" ? "تا (ISO)" : "To (ISO)"}
+          label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"}
+          type="datetime-local"
           value={to}
           onChange={(e) => setTo(e.target.value)}
         />
