@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cafe 24 Core
  * Description: Core data, REST API, roles, and admin for Cafe 24. Keep enabled when switching themes.
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Cafe 24
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CAFE24_CORE_VERSION', '0.5.0' );
+define( 'CAFE24_CORE_VERSION', '0.6.0' );
 define( 'CAFE24_CORE_FILE', __FILE__ );
 define( 'CAFE24_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CAFE24_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -48,6 +48,9 @@ require_once CAFE24_CORE_DIR . 'includes/Catalog/class-seed.php';
 require_once CAFE24_CORE_DIR . 'includes/Tables/class-tables.php';
 require_once CAFE24_CORE_DIR . 'includes/Tables/class-sessions.php';
 require_once CAFE24_CORE_DIR . 'includes/Tables/class-seed-tables.php';
+require_once CAFE24_CORE_DIR . 'includes/Orders/class-events.php';
+require_once CAFE24_CORE_DIR . 'includes/Orders/class-order-status.php';
+require_once CAFE24_CORE_DIR . 'includes/Orders/class-orders.php';
 require_once CAFE24_CORE_DIR . 'includes/class-plugin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-health.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-config.php';
@@ -56,6 +59,7 @@ require_once CAFE24_CORE_DIR . 'includes/class-rest-catalog-public.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-catalog-admin.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-sessions.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-tables-admin.php';
+require_once CAFE24_CORE_DIR . 'includes/class-rest-orders.php';
 require_once CAFE24_CORE_DIR . 'includes/class-assets.php';
 require_once CAFE24_CORE_DIR . 'admin/class-admin-page.php';
 

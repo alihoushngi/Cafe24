@@ -49,6 +49,7 @@ final class Plugin {
 		Rest_Catalog_Admin::register();
 		Rest_Sessions::register();
 		Rest_Tables_Admin::register();
+		Rest_Orders::register();
 		Assets::register();
 		Admin_Page::register();
 	}
