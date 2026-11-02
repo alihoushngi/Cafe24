@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { useTheme } from "@/theme/ThemeContext";
 import type { ThemePreference } from "@/theme/theme";
 import { Button } from "@/ui/Button";
+import { onlineBannerText } from "@/pwa/register";
 
 type Props = {
   title: string;
@@ -13,9 +14,30 @@ type Props = {
 export function AppChrome({ title, subtitle, children }: Props) {
   const { locale, setLocale, t } = useLocale();
   const { preference, setPreference } = useTheme();
+  const [online, setOnline] = useState(
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+
+  const offlineText = onlineBannerText(locale, online);
 
   return (
     <div className="c24-app">
+      {offlineText ? (
+        <div className="c24-lab-note" role="status">
+          {offlineText}
+        </div>
+      ) : null}
       <header className="c24-app__header">
         <div>
           <h1 className="c24-app__brand">{title}</h1>

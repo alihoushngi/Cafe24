@@ -1,0 +1,27 @@
+{
+  "name": "Cafe 24",
+  "short_name": "Cafe24",
+  "name_fa": "کافه ۲۴",
+  "description": "In-hall cafe menu and staff panels",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4fb",
+  "theme_color": "#7c3aed",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -55,5 +55,7 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 		'entry'        => $entry,
 		'pluginActive' => cafe24_theme_plugin_active(),
 		'homeUrl'      => home_url( '/' ),
+		'themeUrl'     => CAFE24_THEME_URI,
+		'manifestUrl'  => CAFE24_THEME_URI . '/assets/dist/manifest.webmanifest',
 	);
 }
