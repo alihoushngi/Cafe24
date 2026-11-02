@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AppProviders } from "@/app/AppProviders";
-import { EntryShell } from "@/app/EntryShell";
+import { StaffApp } from "@/staff/StaffApp";
 import "@/styles/base.css";
 
 const rootElement = document.getElementById("cafe24-root");
@@ -13,7 +13,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <AppProviders>
-      <EntryShell entry="staff" />
+      <StaffApp />
     </AppProviders>
   </StrictMode>,
 );
