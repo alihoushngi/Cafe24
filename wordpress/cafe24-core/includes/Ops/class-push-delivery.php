@@ -180,10 +180,12 @@ final class Push_Delivery {
 		$owner = $wpdb->get_var( $wpdb->prepare( "SELECT claim_token FROM {$t} WHERE id=%d AND status='processing' AND locked_until > %s", $row['id'], DateTime::utc_now_mysql() ) );
 		if ( ! is_string( $owner ) || ! hash_equals( $owner, (string) $row['claim_token'] ) ) { return 'failed'; }
 		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}c24_push_subscriptions WHERE id=%d", $row['subscription_id'] ), ARRAY_A );
-		if ( ! $sub || ! user_can( (int) $sub['user_id'], 'c24_view_orders' ) ) {
+		if ( ! $sub || ( ! user_can( (int) $sub['user_id'], 'c24_view_orders' ) && ! user_can( (int) $sub['user_id'], 'c24_handle_calls' ) ) ) {
 			$result = array( 'gone' => true );
 		} else {
-			$result = self::send( $sub, self::build_payload( (int) $row['event_id'] ) );
+			$type = $wpdb->get_var( $wpdb->prepare( "SELECT type FROM {$wpdb->prefix}c24_events WHERE id=%d", $row['event_id'] ) );
+			$cap = 'call_opened' === $type ? 'c24_handle_calls' : 'c24_view_orders';
+			$result = user_can( (int) $sub['user_id'], $cap ) ? self::send( $sub, self::build_payload( (int) $row['event_id'] ) ) : array( 'error' => 'permission_revoked' );
 		}
 		$attempts = (int) $row['attempts'];
 		$status = ! empty( $result['ok'] ) ? self::STATUS_SENT : ( ! empty( $result['gone'] ) ? self::STATUS_GONE : ( ! empty( $result['retry'] ) && $attempts < self::MAX_ATTEMPTS ? self::STATUS_FAILED : self::STATUS_DEAD ) );

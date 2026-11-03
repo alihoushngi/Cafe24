@@ -11,3 +11,13 @@
   transform: translateY(-180%);
 }
 .c24-skip-link:focus { transform: translateY(0); }
+
+.c24-brand-lockup { display:flex; align-items:center; gap:14px; min-width:0; }
+.c24-brand-logo { width:64px; height:64px; border-radius:50%; object-fit:contain; flex-shrink:0; }
+@media(max-width:480px) { .c24-brand-logo { width:48px; height:48px; } }
+
+.c24-preferences { position:relative; flex-shrink:0; }
+.c24-preferences summary { list-style:none; min-height:44px; display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--color-border-strong); border-radius:10px; background:var(--color-surface); font-size:12px; cursor:pointer; }
+.c24-preferences summary::-webkit-details-marker { display:none; }
+.c24-preferences summary::after { content:"⌄"; font-size:18px; }
+.c24-preferences__body { position:absolute; z-index:20; inset-inline-end:0; top:calc(100% + 8px); display:flex; flex-direction:column; gap:8px; padding:12px; width:260px; border:1px solid var(--color-border-strong); background:var(--color-surface); border-radius:14px; box-shadow:var(--shadow-float); }

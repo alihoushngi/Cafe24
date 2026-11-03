@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Versioned, idempotent role/capability installer.
  */
 final class Capabilities {
-	public const VERSION = 1;
+	public const VERSION = 2;
 
 	public const MANAGE_CATALOG     = 'c24_manage_catalog';
 	public const MANAGE_TABLES      = 'c24_manage_tables';
@@ -47,16 +47,29 @@ final class Capabilities {
 	}
 
 	/**
-	 * Waiter-only operational capabilities.
+	 * Default Cafe24 capabilities for waiters; per-user denials override these.
 	 *
 	 * @return list<string>
 	 */
 	public static function waiter(): array {
-		return array(
-			self::VIEW_ORDERS,
-			self::UPDATE_ORDERS,
-			self::HANDLE_CALLS,
-		);
+		return self::all();
+	}
+
+	/** Current user's Cafe24 access; WordPress administration remains separate. */
+	public static function current(): array {
+		return array_values( array_filter( self::all(), 'current_user_can' ) );
+	}
+
+	public static function can_enter(): bool {
+		return ! empty( self::current() ) || current_user_can( 'manage_options' ) || in_array( 'waiter', wp_get_current_user()->roles, true );
+	}
+
+	/** Catalog access includes WordPress's native image picker, without admin access. */
+	public static function media_access( array $allcaps, array $caps, array $args, $user ): array {
+		if ( in_array( 'waiter', $user->roles, true ) && ! empty( $allcaps[self::MANAGE_CATALOG] ) ) {
+			$allcaps['upload_files'] = true;
+		}
+		return $allcaps;
 	}
 
 	/**
@@ -99,11 +112,6 @@ final class Capabilities {
 			}
 			foreach ( self::waiter() as $cap ) {
 				$waiter->add_cap( $cap );
-			}
-			foreach ( self::all() as $cap ) {
-				if ( ! in_array( $cap, self::waiter(), true ) && $waiter->has_cap( $cap ) ) {
-					$waiter->remove_cap( $cap );
-				}
 			}
 		}
 

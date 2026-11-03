@@ -43,7 +43,16 @@ dialog.c24-dialog,
 
 #cafe24-admin-root { background:var(--color-bg); padding:20px; border-radius:20px; line-height:1.7; }
 #cafe24-admin-root :focus-visible { outline:2px solid var(--color-focus-ring); outline-offset:3px; }
-#cafe24-admin-root a { color:inherit; }
+#cafe24-admin-root a:not(.c24-btn) { color:inherit; }
 #cafe24-admin-root p { font-size:inherit; }
 #cafe24-admin-root h1,#cafe24-admin-root h2,#cafe24-admin-root h3 { color:var(--color-text); }
 @media(max-width:600px){ #cafe24-admin-root { padding:12px; } }
+
+#cafe24-admin-root .c24-input,
+#cafe24-admin-root .c24-textarea {
+  color:var(--color-text);
+  background-color:var(--color-surface);
+  border-color:var(--color-border-strong);
+}
+#cafe24-admin-root select.c24-input { appearance:auto; background-image:none; color-scheme:light; }
+[data-theme="dark"] #cafe24-admin-root select.c24-input { color-scheme:dark; }

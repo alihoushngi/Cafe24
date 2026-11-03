@@ -271,7 +271,7 @@
 }
 
 .c24-status-steps li.is-done {
-  border-inline-start-color: var(--color-primary);
+  border-inline-start-color: var(--color-accent-text);
   color: var(--color-text);
   font-weight: 700;
 }

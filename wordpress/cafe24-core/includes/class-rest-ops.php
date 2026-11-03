@@ -123,7 +123,7 @@ final class Rest_Ops {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( self::class, 'staff_feed' ),
-				'permission_callback' => Staff_Auth::require_cap( Capabilities::VIEW_ORDERS ),
+				'permission_callback' => static function () { return Staff_Auth::authorize( current_user_can( Capabilities::VIEW_ORDERS ) ? Capabilities::VIEW_ORDERS : Capabilities::HANDLE_CALLS ); },
 			)
 		);
 		register_rest_route(
@@ -132,7 +132,7 @@ final class Rest_Ops {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( self::class, 'push_config' ),
-				'permission_callback' => Staff_Auth::require_cap( Capabilities::VIEW_ORDERS ),
+				'permission_callback' => static function () { return Staff_Auth::authorize( current_user_can( Capabilities::VIEW_ORDERS ) ? Capabilities::VIEW_ORDERS : Capabilities::HANDLE_CALLS ); },
 			)
 		);
 		register_rest_route(
@@ -141,7 +141,7 @@ final class Rest_Ops {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( self::class, 'push_subscribe' ),
-				'permission_callback' => Staff_Auth::require_cap( Capabilities::VIEW_ORDERS ),
+				'permission_callback' => static function () { return Staff_Auth::authorize( current_user_can( Capabilities::VIEW_ORDERS ) ? Capabilities::VIEW_ORDERS : Capabilities::HANDLE_CALLS ); },
 			)
 		);
 		register_rest_route(
@@ -150,7 +150,7 @@ final class Rest_Ops {
 			array(
 				'methods'             => 'DELETE',
 				'callback'            => array( self::class, 'push_unsubscribe' ),
-				'permission_callback' => Staff_Auth::require_cap( Capabilities::VIEW_ORDERS ),
+				'permission_callback' => static function () { return Staff_Auth::authorize( current_user_can( Capabilities::VIEW_ORDERS ) ? Capabilities::VIEW_ORDERS : Capabilities::HANDLE_CALLS ); },
 			)
 		);
 	}

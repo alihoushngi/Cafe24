@@ -84,10 +84,11 @@ if ( ! $waiter ) {
 	$waiter = ! is_wp_error( $wid ) ? get_user_by( 'id', $wid ) : false;
 }
 if ( $waiter ) {
+	$waiter->add_cap( \Cafe24\Capabilities::MANAGE_CATALOG, false );
 	wp_set_current_user( $waiter->ID );
 	$_SERVER['HTTP_X_WP_NONCE'] = wp_create_nonce( 'wp_rest' );
 	$wres = c24_rest( 'GET', '/cafe24/v1/admin/products' );
-	c24_assert( 'waiter admin products forbidden', 403 === $wres->get_status(), 'status=' . $wres->get_status() );
+	c24_assert( 'restricted waiter admin products forbidden', 403 === $wres->get_status(), 'status=' . $wres->get_status() );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	wp_delete_user( $waiter->ID );
 } else {

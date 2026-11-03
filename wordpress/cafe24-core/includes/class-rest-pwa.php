@@ -95,8 +95,8 @@ final class Rest_Pwa {
 			'start_url'        => $home,
 			'scope'            => $home,
 			'display'          => 'standalone',
-			'background_color' => '#f7f4fb',
-			'theme_color'      => '#8c35c9',
+			'background_color' => '#faf7f2',
+			'theme_color'      => '#eec895',
 			'lang'             => 'fa',
 			'dir'              => 'rtl',
 			'icons'            => array(
@@ -140,10 +140,11 @@ final class Rest_Pwa {
 		$home_js  = wp_json_encode( $home );
 		$staff_js = wp_json_encode( $staff );
 		$shell_js = wp_json_encode( array( $shell ) );
+		$version_js = wp_json_encode( CAFE24_CORE_VERSION );
 		return <<<JS
 /* Cafe24 service worker — generated; public shell only. */
 const CACHE_PREFIX = 'cafe24-' + new URL({$home_js}).pathname.replace(/[^a-z0-9]/gi, '_') + '-';
-const CACHE = CACHE_PREFIX + 'assets-v3';
+const CACHE = CACHE_PREFIX + 'assets-' + {$version_js};
 const HOME = {$home_js};
 const STAFF = {$staff_js};
 const OFFLINE = '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cafe24 · Offline</title><body style="font:18px sans-serif;padding:32px;line-height:2"><h1>اتصال اینترنت قطع است</h1><p>سبد شما در همین مرورگر حفظ شده است. برای ثبت یا پیگیری سفارش دوباره متصل شوید.</p><p lang="en" dir="ltr">You are offline. Your cart stays on this device. Reconnect to place or track an order.</p><button onclick="location.reload()">تلاش دوباره / Retry</button></body></html>';

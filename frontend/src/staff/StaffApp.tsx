@@ -64,7 +64,8 @@ function tableLabel(o: FeedOrder): string {
   return o.table_label_snapshot || o.table_label || "—";
 }
 
-export function StaffApp() {
+export function StaffApp({ embedded = false }: { embedded?: boolean }) {
+  const can = (cap: string) => window.cafe24Bootstrap?.capabilities?.includes(cap) === true;
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
   const [tab, setTab] = useState<Tab>("live");
@@ -79,6 +80,7 @@ export function StaffApp() {
   const [filterTo, setFilterTo] = useState("");
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const polling = useRef(false);
+  const seen = useRef<Set<string> | null>(null);
   const [truncated, setTruncated] = useState<{ orders: boolean; calls: boolean }>({
     orders: false,
     calls: false,
@@ -122,7 +124,6 @@ export function StaffApp() {
   }, [loadSnapshot]);
 
   useEffect(() => {
-    if (tab !== "live") return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     let delay = 5000;
@@ -144,7 +145,19 @@ export function StaffApp() {
     timer = setTimeout(poll, 5000);
     document.addEventListener("visibilitychange", visible);
     return () => { cancelled = true; clearTimeout(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [tab]);
+  }, []);
+
+  useEffect(() => {
+    if (!lastSync) return;
+    const keys = [...orders.map(o => `order:${o.id}`), ...calls.map(c => `call:${c.id}`)];
+    if (seen.current) {
+      const freshCalls = calls.filter(c => !seen.current!.has(`call:${c.id}`));
+      const freshOrders = orders.filter(o => !seen.current!.has(`order:${o.id}`));
+      if (freshCalls.length) pushToast(locale === "fa" ? `فراخوان جدید: میز ${freshCalls.map(c => c.table_label || c.table_id).join("، ")}` : `New call: table ${freshCalls.map(c => c.table_label || c.table_id).join(", ")}`, "neutral");
+      if (freshOrders.length) pushToast(locale === "fa" ? `${freshOrders.length} سفارش جدید` : `${freshOrders.length} new orders`, "neutral");
+    }
+    seen.current = new Set(keys);
+  }, [orders, calls, lastSync, locale, pushToast]);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -299,12 +312,12 @@ export function StaffApp() {
                   ? "جزئیات"
                   : "Details"}
             </Button>
-            {live && next ? (
+            {live && can("c24_update_orders") && next ? (
               <Button loading={busyId === id} onClick={() => void advanceOrder(o)}>
                 {stateLabel(locale, next)}
               </Button>
             ) : null}
-            {live && o.status !== "cancelled" && o.status !== "served" ? (
+            {live && can("c24_update_orders") && o.status !== "cancelled" && o.status !== "served" ? (
               <Button variant="danger" loading={busyId === id} onClick={() => void cancelOrder(o)}>
                 {locale === "fa" ? "لغو" : "Cancel"}
               </Button>
@@ -352,22 +365,20 @@ export function StaffApp() {
     );
   }
 
-  return (
-    <AppChrome
-      title={t("entryStaff")}
-      subtitle={locale === "fa" ? "سفارش‌ها و فراخوان‌های زنده" : "Live orders and calls"}
-    >
-      {window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
+  const content = (
+    <>
+      {!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
+      {!embedded && window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
       <nav className="c24-panel-nav" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
         <Button variant={tab === "live" ? "primary" : "secondary"} onClick={() => setTab("live")}>
           {locale === "fa" ? "زنده" : "Live"}
         </Button>
-        <Button
+        {can("c24_view_orders") && <Button
           variant={tab === "history" ? "primary" : "secondary"}
           onClick={() => setTab("history")}
         >
           {locale === "fa" ? "تاریخچه" : "History"}
-        </Button>
+        </Button>}
         <Button variant="ghost" onClick={() => void loadSnapshot()}>
           {t("retry")}
         </Button>
@@ -376,7 +387,7 @@ export function StaffApp() {
           onClick={() => {
             void (async () => {
               const result = await subscribeStaffPush();
-              setPushState(pushPermissionState());
+              setPushState(result === "subscribed" ? "subscribed" : pushPermissionState());
               if (result === "subscribed") {
                 pushToast(
                   locale === "fa" ? "اعلان فعال شد" : "Notifications enabled",
@@ -385,15 +396,15 @@ export function StaffApp() {
               } else {
                 pushToast(
                   locale === "fa"
-                    ? `Push: ${result} — feed همچنان کار می‌کند`
-                    : `Push: ${result} — feed still works`,
+                    ? "اعلان گوشی فعال نشد؛ مجوز اعلان و پشتیبانی مرورگر را بررسی کنید. درخواست‌ها در پنل نمایش داده می‌شوند."
+                    : "Phone notifications could not be enabled. Check browser permission and support. Requests still appear in the panel.",
                   "danger",
                 );
               }
             })();
           }}
         >
-          {locale === "fa" ? `اعلان (${pushState})` : `Notify (${pushState})`}
+          {pushState === "subscribed" ? (locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled") : (locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications")}
         </Button>
       </nav>
 
@@ -407,6 +418,10 @@ export function StaffApp() {
         />
       ) : null}
 
+      {tab === "live" && !loading && <div className="c24-row" role="status">
+        {can("c24_view_orders") && <a className="c24-btn c24-btn--secondary" href="#c24-live-orders">{locale === "fa" ? `سفارش‌های فعال: ${orders.length}` : `Active orders: ${orders.length}`}</a>}
+        {can("c24_handle_calls") && <a className="c24-btn c24-btn--primary" href="#c24-live-calls">{locale === "fa" ? `فراخوان‌ها: ${calls.length}` : `Calls: ${calls.length}`}</a>}
+      </div>}
       {tab === "live" && !loading ? (
         <>
           {truncated.orders || truncated.calls ? (
@@ -416,7 +431,7 @@ export function StaffApp() {
                 : "Live list truncated; use History for the rest."}
             </p>
           ) : null}
-          <section className="c24-stack">
+          {can("c24_handle_calls") && <section id="c24-live-calls" className="c24-stack">
             <h2 className="c24-section-title">{locale === "fa" ? "فراخوان‌ها" : "Calls"}</h2>
             {calls.length === 0 ? (
               <EmptyState
@@ -451,9 +466,9 @@ export function StaffApp() {
                 ))}
               </ul>
             )}
-          </section>
+          </section>}
 
-          <section className="c24-stack">
+          {can("c24_view_orders") && <section id="c24-live-orders" className="c24-stack">
             <h2 className="c24-section-title">
               {locale === "fa" ? "سفارش‌های فعال" : "Active orders"}
             </h2>
@@ -465,7 +480,7 @@ export function StaffApp() {
             ) : (
               <ul className="c24-cart-list">{orders.map((o) => renderOrderCard(o, true))}</ul>
             )}
-          </section>
+          </section>}
         </>
       ) : null}
 
@@ -536,6 +551,7 @@ export function StaffApp() {
           ) : null}
         </section>
       ) : null}
-    </AppChrome>
+    </>
   );
+  return embedded ? <section aria-label={locale === "fa" ? "سالن زنده" : "Live hall"} className="c24-stack">{content}</section> : <AppChrome compact title={t("entryStaff")} subtitle={locale === "fa" ? "سفارش‌ها و فراخوان‌های زنده" : "Live orders and calls"}>{content}</AppChrome>;
 }

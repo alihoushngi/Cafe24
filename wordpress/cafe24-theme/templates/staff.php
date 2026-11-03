@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! is_user_logged_in() ) { auth_redirect(); exit; }
-if ( ! current_user_can( 'c24_view_orders' ) ) { wp_die( esc_html__( 'دسترسی کارکنان لازم است / Staff access required.', 'cafe24' ), '', array( 'response' => 403 ) ); }
+if ( ! current_user_can( 'c24_view_orders' ) && ! current_user_can( 'c24_handle_calls' ) ) { wp_die( esc_html__( 'دسترسی کارکنان لازم است / Staff access required.', 'cafe24' ), '', array( 'response' => 403 ) ); }
 nocache_headers();
 if ( cafe24_theme_plugin_active() ) { cafe24_theme_enqueue_entry( 'staff', cafe24_theme_public_bootstrap( 'staff' ) ); }
 get_header();

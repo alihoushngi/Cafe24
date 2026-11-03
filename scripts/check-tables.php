@@ -139,7 +139,7 @@ c24_assert( 'archive soft-deactivates', ! is_wp_error( $arch ) && false === $arc
 $row2 = Tables::fetch_row( $id2 );
 c24_assert( 'archived row retained', ! is_wp_error( $row2 ) );
 
-// Auth: waiter cannot manage tables.
+// Auth: explicit per-user revocation denies table management.
 $waiter = get_user_by( 'login', 'c24_tbl_waiter' );
 if ( ! $waiter ) {
 	$wid = wp_insert_user(
@@ -153,10 +153,11 @@ if ( ! $waiter ) {
 	$waiter = ! is_wp_error( $wid ) ? get_user_by( 'id', $wid ) : false;
 }
 if ( $waiter ) {
+	$waiter->add_cap( \Cafe24\Capabilities::MANAGE_TABLES, false );
 	wp_set_current_user( $waiter->ID );
 	$_SERVER['HTTP_X_WP_NONCE'] = wp_create_nonce( 'wp_rest' );
 	$denied = Staff_Auth::authorize( Capabilities::MANAGE_TABLES );
-	c24_assert( 'waiter cannot manage tables', is_wp_error( $denied ) && 'forbidden' === $denied->get_error_code() );
+	c24_assert( 'restricted waiter cannot manage tables', is_wp_error( $denied ) && 'forbidden' === $denied->get_error_code() );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	wp_delete_user( $waiter->ID );
 }

@@ -37,6 +37,7 @@ final class Plugin {
 	 */
 	public function init(): void {
 		Capabilities::maybe_install();
+		add_filter( 'user_has_cap', array( Capabilities::class, 'media_access' ), 10, 4 );
 		Settings::maybe_install();
 		Migrator::maybe_migrate();
 

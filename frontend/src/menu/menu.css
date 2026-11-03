@@ -1,6 +1,6 @@
-/* Cafe24: reference-led white surfaces, fine ink lines, violet actions. */
-.c24-customer { --color-bg:#f6f5f8; --color-primary:#8734bd; --color-focus-ring:#8734bd; --shadow-cta:0 5px 14px rgb(135 52 189 / .23); }
-[data-theme="dark"] .c24-customer { --color-bg:#141218; --color-primary:#d1a7f1; --color-focus-ring:#d1a7f1; --shadow-cta:0 5px 20px rgb(130 50 180 / .22); }
+/* Cafe24: warm gold brand accents, ink and neutral surfaces. */
+.c24-customer { --color-bg:#faf7f2; --color-primary:#eec895;  --shadow-cta:0 5px 14px rgb(174 125 62 / .23); }
+[data-theme="dark"] .c24-customer { --color-bg:#151412; --color-primary:#eec895;  --shadow-cta:0 5px 20px rgb(238 200 149 / .20); }
 .c24-customer .c24-app { max-width:1280px; margin:auto; padding-bottom:calc(190px + env(safe-area-inset-bottom)); }
 .c24-customer .c24-app__header { padding:16px 0 22px; border-bottom:1px solid var(--color-border); gap:12px; }
 .c24-customer .c24-app__header > div:first-of-type { margin-inline-end:auto; }
@@ -9,13 +9,13 @@
 .c24-customer .c24-app__controls { gap:0; border:1px solid var(--color-border); border-radius:10px; padding:2px; background:var(--color-surface); }
 .c24-customer .c24-app__controls .c24-btn { min-height:44px; padding-inline:10px; font-size:12px; border:0; border-radius:7px; box-shadow:none; font-weight:600; }
 .c24-customer .c24-app__controls .c24-btn--secondary { background:transparent; }
-.c24-customer .c24-app__controls .c24-btn--primary { background:var(--color-surface-muted); color:var(--color-primary); }
+.c24-customer .c24-app__controls .c24-btn--primary { background:var(--color-surface-muted); color:var(--color-accent-text); }
 .c24-customer .c24-app__main { gap:24px; }
 .c24-menu-intro { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:10px 0 24px; }
-.c24-eyebrow { font-size:12px; color:var(--color-primary); margin:0 0 7px; font-weight:600; }
+.c24-eyebrow { font-size:12px; color:var(--color-accent-text); margin:0 0 7px; font-weight:600; }
 .c24-menu-intro h2 { font-size:clamp(25px,3vw,38px); line-height:1.5; margin:0; letter-spacing:0; }
 .c24-menu-intro .c24-muted { margin:5px 0 0; }
-.c24-intro-mark { display:grid; place-items:center; flex-shrink:0; width:76px; height:76px; border:1px solid var(--color-border); background:var(--color-surface); border-radius:23px; transform:rotate(-8deg); color:var(--color-primary); }
+.c24-intro-mark { display:grid; place-items:center; flex-shrink:0; width:76px; height:76px; border:1px solid var(--color-border); background:var(--color-surface); border-radius:23px; transform:rotate(-8deg); color:var(--color-accent-text); }
 .c24-intro-mark svg { width:36px; height:36px; }
 .c24-customer .c24-search { border:1px solid var(--color-border-strong); border-radius:10px; min-height:52px; box-shadow:0 3px 0 color-mix(in srgb,var(--color-border) 30%,transparent); }
 .c24-category-path { font-size:12px; margin-top:18px; color:var(--color-text-muted); display:flex; flex-wrap:wrap; gap:4px; }
@@ -46,14 +46,14 @@
 .c24-bottom-wrap { position:fixed; z-index:8; bottom:0; inset-inline:0; padding:0 16px env(safe-area-inset-bottom); max-width:560px; width:100%; margin-inline:auto; pointer-events:none; }
 .c24-bottom-nav { pointer-events:auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); background:var(--color-surface); border:1px solid var(--color-border-strong); border-bottom:0; border-radius:22px 22px 0 0; box-shadow:0 -8px 28px rgb(0 0 0 / .045); padding:8px 4px; }
 .c24-bottom-nav button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:5px 2px; border:0; background:transparent; color:var(--color-text-muted); cursor:pointer; min-height:52px; border-radius:12px; font-size:11px; }
-.c24-bottom-nav button[aria-current="page"] { color:var(--color-primary); background:color-mix(in srgb,var(--color-primary) 9%,transparent); font-weight:700; }
+.c24-bottom-nav button[aria-current="page"] { color:var(--color-accent-text); background:color-mix(in srgb,var(--color-primary) 9%,transparent); font-weight:700; }
 .c24-bottom-nav svg { width:23px; height:23px; }
 .c24-cart-float { pointer-events:auto; width:100%; border:1px solid color-mix(in srgb,var(--color-text) 65%,var(--color-border)); border-radius:11px; background:var(--color-primary); color:var(--color-on-primary); margin-bottom:10px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:var(--shadow-cta); min-height:54px; cursor:pointer; font-size:14px; }
 .c24-cart-float span { display:flex; align-items:center; gap:8px; }
 .c24-cart-float b { border-radius:5px; background:color-mix(in srgb,var(--color-on-primary) 20%,transparent); min-width:23px; padding-inline:4px; }
 .c24-cart-float strong { font-size:13px; white-space:nowrap; }
 .c24-page-title { text-align:center; margin:12px 0 24px; }
-.c24-page-title > svg { color:var(--color-primary); width:32px; height:32px; margin-bottom:10px; }
+.c24-page-title > svg { color:var(--color-accent-text); width:32px; height:32px; margin-bottom:10px; }
 .c24-page-title h2 { margin:0; font-size:24px; }
 .c24-page-title p { margin:8px 0; }
 .c24-customer .c24-cart,.c24-customer .c24-status,.c24-customer .c24-review,.c24-customer .c24-orders { background:var(--color-surface); border:1px solid var(--color-border); padding:28px; border-radius:22px; width:min(100%,700px); margin:8px auto; }
@@ -87,8 +87,8 @@
 .c24-detail-actions .c24-btn { flex:1; }
 .c24-confirm-table { border:1px solid var(--color-border-strong); border-radius:14px; display:flex; align-items:center; gap:12px; padding:22px; }
 .c24-confirm-table strong { margin-inline-start:auto; font-size:26px; }
-.c24-confirm-table svg { color:var(--color-primary); }
-.c24-status-art { margin:16px auto 22px; width:100px; height:100px; display:grid; place-items:center; border:1px dashed var(--color-border-strong); border-radius:50%; background:var(--color-surface-muted); color:var(--color-primary); }
+.c24-confirm-table svg { color:var(--color-accent-text); }
+.c24-status-art { margin:16px auto 22px; width:100px; height:100px; display:grid; place-items:center; border:1px dashed var(--color-border-strong); border-radius:50%; background:var(--color-surface-muted); color:var(--color-accent-text); }
 .c24-status-art svg { width:56px; height:56px; stroke-width:1.3; }
 .c24-tracking-steps { padding:0; list-style:none; margin:28px 0; }
 .c24-tracking-steps li { display:flex; align-items:center; gap:16px; position:relative; padding-bottom:26px; color:var(--color-text-muted); }
@@ -112,7 +112,7 @@
 .c24-rating label:focus-within { outline:2px solid var(--color-focus-ring); outline-offset:3px; border-radius:6px; }
 .c24-rating svg { width:30px; height:30px; }
 .c24-rating .is-selected svg { fill:var(--color-warning); color:var(--color-warning); }
-.c24-call-art { width:76px; height:76px; margin:12px auto 24px; color:var(--color-primary); background:var(--color-surface-muted); border-radius:23px; display:grid; place-items:center; }
+.c24-call-art { width:76px; height:76px; margin:12px auto 24px; color:var(--color-accent-text); background:var(--color-surface-muted); border-radius:23px; display:grid; place-items:center; }
 .c24-call-art svg { width:38px; height:38px; }
 .c24-success-card { text-align:center; padding:32px 16px; border:1px dashed var(--color-border-strong); border-radius:14px; }
 .c24-success-card > svg { color:var(--color-success); width:44px; height:44px; }
@@ -120,9 +120,4 @@
 @media(min-width:1024px) { .c24-customer .c24-app { padding-top:24px; } .c24-customer .c24-menu-intro { padding-top:24px; } .c24-menu-section .c24-search { max-width:600px; } .c24-customer .c24-product-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } .c24-bottom-wrap { max-width:560px; } }
 @media(prefers-reduced-motion:reduce) { .c24-customer * { transition:none!important; animation:none!important; } }
 
-.c24-preferences { position:relative; flex-shrink:0; }
-.c24-preferences summary { list-style:none; min-height:44px; display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--color-border-strong); border-radius:10px; background:var(--color-surface); font-size:12px; cursor:pointer; }
-.c24-preferences summary::-webkit-details-marker { display:none; }
-.c24-preferences summary::after { content:"⌄"; font-size:18px; }
-.c24-preferences__body { position:absolute; z-index:20; inset-inline-end:0; top:calc(100% + 8px); display:flex; flex-direction:column; gap:8px; padding:12px; width:260px; border:1px solid var(--color-border-strong); background:var(--color-surface); border-radius:14px; box-shadow:var(--shadow-float); }
 @media(max-width:600px){ .c24-customer .c24-app__header { padding:8px 0 16px; } .c24-customer .c24-app__header > div:first-of-type { width:auto; flex:1; min-width:0; } .c24-customer .c24-app__brand { font-size:23px; } .c24-customer .c24-app__header p { font-size:11px; max-width:25ch; } .c24-menu-intro { padding:0 0 16px; } .c24-menu-intro .c24-muted { display:none; } .c24-menu-intro h2 { font-size:24px; } .c24-customer .c24-chip-row { margin-top:16px; } }

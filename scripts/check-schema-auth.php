@@ -122,10 +122,10 @@ c24_assert( 'admin has manage_catalog', $admin && $admin->has_cap( Capabilities:
 c24_assert( 'admin has settle', $admin && $admin->has_cap( Capabilities::SETTLE_ORDERS ) );
 c24_assert( 'waiter role exists', (bool) $waiter );
 c24_assert( 'waiter view_orders', $waiter && $waiter->has_cap( Capabilities::VIEW_ORDERS ) );
-c24_assert( 'waiter no catalog', $waiter && ! $waiter->has_cap( Capabilities::MANAGE_CATALOG ) );
-c24_assert( 'waiter no settle', $waiter && ! $waiter->has_cap( Capabilities::SETTLE_ORDERS ) );
-c24_assert( 'waiter no reports', $waiter && ! $waiter->has_cap( Capabilities::VIEW_REPORTS ) );
-c24_assert( 'waiter no settings', $waiter && ! $waiter->has_cap( Capabilities::MANAGE_SETTINGS ) );
+c24_assert( 'waiter default catalog', $waiter && $waiter->has_cap( Capabilities::MANAGE_CATALOG ) );
+c24_assert( 'waiter default settle', $waiter && $waiter->has_cap( Capabilities::SETTLE_ORDERS ) );
+c24_assert( 'waiter default reports', $waiter && $waiter->has_cap( Capabilities::VIEW_REPORTS ) );
+c24_assert( 'waiter default settings', $waiter && $waiter->has_cap( Capabilities::MANAGE_SETTINGS ) );
 
 // Staff auth: nonce alone insufficient (logged-out).
 wp_set_current_user( 0 );
@@ -151,7 +151,7 @@ $headers = $res->get_headers();
 $cc      = isset( $headers['Cache-Control'] ) ? (string) $headers['Cache-Control'] : ( isset( $headers['cache-control'] ) ? (string) $headers['cache-control'] : '' );
 c24_assert( 'schema-status no-store', false !== stripos( $cc, 'no-store' ) );
 
-// Waiter cannot access manage_settings endpoint.
+// A waiter with explicitly revoked settings cannot access the endpoint.
 $waiter_user = get_user_by( 'login', 'c24_check_waiter' );
 if ( ! $waiter_user ) {
 	$wid = wp_insert_user(
@@ -165,10 +165,11 @@ if ( ! $waiter_user ) {
 	$waiter_user = ! is_wp_error( $wid ) ? get_user_by( 'id', $wid ) : false;
 }
 if ( $waiter_user ) {
+	$waiter_user->add_cap( Capabilities::MANAGE_SETTINGS, false );
 	wp_set_current_user( $waiter_user->ID );
 	$_SERVER['HTTP_X_WP_NONCE'] = wp_create_nonce( 'wp_rest' );
 	$wres = rest_do_request( new WP_REST_Request( 'GET', '/cafe24/v1/admin/schema-status' ) );
-	c24_assert( 'waiter schema-status forbidden', 403 === $wres->get_status(), 'status=' . $wres->get_status() );
+	c24_assert( 'restricted waiter schema-status forbidden', 403 === $wres->get_status(), 'status=' . $wres->get_status() );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	wp_delete_user( $waiter_user->ID );
 } else {

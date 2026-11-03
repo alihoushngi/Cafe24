@@ -145,7 +145,7 @@ export function ReportsPanel({ tables }: Props) {
           value={to}
           onChange={(e) => setTo(e.target.value)}
         />
-        <label className="c24-field">
+        {window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? <label className="c24-field">
           <span className="c24-field__label">{locale === "fa" ? "میز" : "Table"}</span>
           <select className="c24-input" value={tableId} onChange={(e) => setTableId(e.target.value)}>
             <option value="">{locale === "fa" ? "همه میزها" : "All tables"}</option>
@@ -155,7 +155,7 @@ export function ReportsPanel({ tables }: Props) {
               </option>
             ))}
           </select>
-        </label>
+        </label> : <Input label={locale === "fa" ? "شناسه میز (خالی: همه)" : "Table ID (empty: all)"} type="number" min="1" value={tableId} onChange={e => setTableId(e.target.value)} />}
         <Button variant="secondary" onClick={() => void load()}>
           {t("retry")}
         </Button>

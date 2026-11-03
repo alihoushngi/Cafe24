@@ -8,6 +8,10 @@ interface Cafe24Bootstrap {
   brandNameFa: string;
   brandNameEn: string;
   entry: "menu" | "staff" | "admin" | "ui-lab";
+  capabilities?: string[];
+  usersUrl?: string;
+  adminUrl?: string;
+  logoUrl?: string;
   logoutUrl?: string;
   themeUrl?: string;
   manifestUrl?: string;

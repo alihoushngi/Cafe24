@@ -94,7 +94,7 @@ final class Assets {
 			return;
 		}
 
-		wp_enqueue_media();
+		if ( current_user_can( 'upload_files' ) ) { wp_enqueue_media(); }
 
 		$base_uri = CAFE24_CORE_URL . 'assets/dist/';
 		$handle   = 'cafe24-admin';
@@ -127,6 +127,13 @@ final class Assets {
 			'brandNameFa' => 'کافه ۲۴',
 			'brandNameEn' => 'Cafe 24',
 			'entry'       => 'admin',
+			'capabilities' => Capabilities::current(),
+			'usersUrl' => current_user_can( 'manage_options' ) && current_user_can( 'edit_users' ) ? admin_url( 'users.php?role=waiter' ) : null,
+			'logoutUrl' => html_entity_decode( wp_logout_url(), ENT_QUOTES, 'UTF-8' ),
+			'logoUrl' => CAFE24_CORE_URL . 'assets/brand/logo.webp',
+			'manifestUrl' => rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ),
+			'swUrl' => rest_url( 'cafe24/v1/pwa/sw.js' ),
+			'swScope' => trailingslashit( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?: '/' ) ),
 		);
 
 		$payload = wp_json_encode( $bootstrap );

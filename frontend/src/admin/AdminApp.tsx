@@ -14,8 +14,10 @@ import { staffGet, staffMutate, staffList, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 import { ReportsPanel } from "./ReportsPanel";
+import { StaffApp } from "@/staff/StaffApp";
 
 type Tab =
+  | "live"
   | "dashboard"
   | "catalog"
   | "tables"
@@ -85,7 +87,14 @@ type SettleMethod = "cash" | "card_terminal" | "other";
 export function AdminApp() {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const can = (cap: string) => window.cafe24Bootstrap?.capabilities?.includes(cap) === true;
+  const allowed: Record<Tab, boolean> = {
+    live: can("c24_view_orders") || can("c24_handle_calls"),
+    dashboard: can("c24_view_reports"), catalog: can("c24_manage_catalog"),
+    tables: can("c24_manage_tables"), orders: can("c24_view_orders"),
+    reviews: can("c24_moderate_reviews"), settings: can("c24_manage_settings"),
+  };
+  const [tab, setTab] = useState<Tab>(() => (Object.keys(allowed) as Tab[]).find(key => allowed[key]) ?? "live");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,8 +131,8 @@ export function AdminApp() {
     setError(null);
     try {
       if (tab === "dashboard") {
-        const res = await staffList<AdminTable>("admin/tables");
-        setTables(res);
+        // Reports remain usable when table management is revoked.
+        setTables(window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? await staffList<AdminTable>("admin/tables") : []);
       } else if (tab === "catalog") {
         const [p, c] = await Promise.all([
           staffList<AdminProduct>("admin/products"),
@@ -377,6 +386,7 @@ img{width:280px;height:280px}
   }
 
   const tabs: { id: Tab; fa: string; en: string }[] = [
+    { id: "live", fa: "سفارش‌ها و فراخوان‌های زنده", en: "Live orders & calls" },
     { id: "dashboard", fa: "آمار", en: "Dashboard" },
     { id: "catalog", fa: "کاتالوگ", en: "Catalog" },
     { id: "tables", fa: "میز و QR", en: "Tables" },
@@ -388,12 +398,15 @@ img{width:280px;height:280px}
   const nextOrderStatus = orderDetail ? ({ submitted: "accepted", accepted: "preparing", preparing: "served" } as Record<string, string>)[orderDetail.status] : undefined;
 
   return (
-    <AppChrome
+    <AppChrome compact
       title={t("entryAdmin")}
       subtitle={locale === "fa" ? "مدیریت سالن" : "Hall management"}
     >
-      <nav className="c24-panel-nav" aria-label={locale === "fa" ? "مدیریت" : "Admin"}>
-        {tabs.map((item) => (
+      <nav className="c24-panel-nav c24-admin-nav" aria-label={locale === "fa" ? "مدیریت" : "Admin"}>
+        <select className="c24-input c24-mobile-nav" aria-label={locale === "fa" ? "بخش‌های کافه" : "Cafe sections"} value={tab} onChange={e => setTab(e.target.value as Tab)}>
+          {tabs.filter(item => allowed[item.id]).map(item => <option key={item.id} value={item.id}>{locale === "fa" ? item.fa : item.en}</option>)}
+        </select>
+        {tabs.filter(item => allowed[item.id]).map((item) => (
           <Button
             key={item.id}
             variant={tab === item.id ? "primary" : "secondary"}
@@ -404,6 +417,12 @@ img{width:280px;height:280px}
         ))}
       </nav>
 
+      <div className="c24-row">
+        {window.cafe24Bootstrap?.usersUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.usersUrl}>{locale === "fa" ? "گارسون‌ها و دسترسی‌ها (ویرایش حساب)" : "Waiters & permissions (edit account)"}</a>}
+        {window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج" : "Sign out"}</a>}
+      </div>
+      {allowed.live && <div hidden={tab !== "live"}><StaffApp embedded /></div>}
+      {!Object.values(allowed).some(Boolean) && <p role="status">{locale === "fa" ? "دسترسی بخش‌های کافه برای این حساب غیرفعال است؛ با مدیر تماس بگیرید." : "Cafe access is disabled for this account. Contact the administrator."}</p>}
       {loading ? <Skeleton lines={5} block /> : null}
       {error ? (
         <ErrorState
@@ -553,7 +572,7 @@ img{width:280px;height:280px}
                       <Button variant="secondary" onClick={() => void openOrderDetail(o.id)}>
                         {locale === "fa" ? "جزئیات" : "Detail"}
                       </Button>
-                      {o.status === "served" && o.payment_status === "unpaid" ? (
+                      {can("c24_settle_orders") && o.status === "served" && o.payment_status === "unpaid" ? (
                         <Button
                           loading={busy}
                           onClick={() => {
@@ -750,9 +769,9 @@ img{width:280px;height:280px}
         variant="sheet"
         actions={
           orderDetail ? <>
-          {nextOrderStatus && <Button loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}>{stateLabel(locale, nextOrderStatus)}</Button>}
-          {["submitted", "accepted", "preparing"].includes(orderDetail.status) && <Button variant="danger" loading={busy} onClick={() => void changeOrderStatus("cancelled")}>{locale === "fa" ? "لغو سفارش" : "Cancel order"}</Button>}
-          {orderDetail.status === "served" && orderDetail.payment_status === "unpaid" ? (
+          {can("c24_update_orders") && nextOrderStatus && <Button loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}>{stateLabel(locale, nextOrderStatus)}</Button>}
+          {can("c24_update_orders") && ["submitted", "accepted", "preparing"].includes(orderDetail.status) && <Button variant="danger" loading={busy} onClick={() => void changeOrderStatus("cancelled")}>{locale === "fa" ? "لغو سفارش" : "Cancel order"}</Button>}
+          {can("c24_settle_orders") && orderDetail.status === "served" && orderDetail.payment_status === "unpaid" ? (
             <Button
               onClick={() => {
                 setSettleMethod("cash");

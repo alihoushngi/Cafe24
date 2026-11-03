@@ -44,9 +44,10 @@ export function AppChrome({ title, subtitle, children, compact = false }: Props)
         </div>
       ) : null}
       <header className="c24-app__header">
-        <div>
-          <h1 className="c24-app__brand">{title}</h1>
-          {subtitle ? <p className="c24-muted">{subtitle}</p> : null}
+        <div className="c24-brand-lockup">
+          {window.cafe24Bootstrap?.logoUrl && <img className="c24-brand-logo" src={window.cafe24Bootstrap.logoUrl} alt={locale === "fa" ? "لوگوی کافه ۲۴" : "Cafe24 logo"} width={64} height={64} />}
+          <div><h1 className="c24-app__brand">{title}</h1>
+          {subtitle ? <p className="c24-muted">{subtitle}</p> : null}</div>
         </div>
         {compact ? <details className="c24-preferences"><summary>{locale === "fa" ? "زبان و نمایش" : "Language & display"}</summary><div className="c24-preferences__body">        <div className="c24-app__controls" role="group" aria-label={t("language")}>
           <Button

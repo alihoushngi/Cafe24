@@ -26,6 +26,8 @@ final class Staff_Feed {
 			unset( $row );
 			foreach ( $calls as &$row ) { $row['created_at'] = DateTime::mysql_utc_to_api( $row['created_at'] ); }
 			unset( $row );
+			if ( ! current_user_can( \Cafe24\Capabilities::VIEW_ORDERS ) ) { $orders = array(); }
+			if ( ! current_user_can( \Cafe24\Capabilities::HANDLE_CALLS ) ) { $calls = array(); }
 			$wpdb->query( 'COMMIT' );
 			return array( 'snapshot' => array( 'orders' => $orders, 'calls' => $calls ), 'events' => array(), 'cursor' => $cursor, 'has_more' => false, 'truncated' => array( 'orders' => false, 'calls' => false ), 'server_time' => gmdate( 'c' ) );
 		} catch ( \Throwable $e ) {

@@ -1,0 +1,7 @@
+# Task 29 — Staff dashboard, delegated Cafe24 access, branding and safe updates
+
+User request: waiter ava sees an empty WordPress dashboard. Route Cafe24 administrators and waiters to Cafe24 after login and on dashboard entry. Start with live orders/calls, expose tables and all existing Cafe24 sections by default for waiters; let WordPress administrators revoke individual Cafe24 capabilities per waiter. Do not grant WordPress administrator privileges or permission delegation to waiters. Enforce permissions at REST boundaries and hide unavailable sections/actions.
+
+Use supplied IMG_5015.PNG logo and replace violet with #eec895 throughout customer/staff/admin interfaces. Keep bilingual RTL/LTR, Yekan Bakh, themes, accessible text/focus contrast. Preserve existing data, secrets, QR tokens, staff and settings through ZIP replacement. Build theme/plugin update ZIPs, document backup/update/rollback without installer.php, validate and commit locally; no push or unrequested production changes.
+
+Existing stack stays React/Vite/PHP. Working UI assumptions: mobile/4G staff, authenticated SPA; no rendering migration. Targets, not measured claims: p75 LCP <=2500ms, INP <=200ms, CLS <=0.1; initial JS <=200KB gzip, route <=80KB; Lighthouse accessibility >=90/performance >=80. Accessibility validation owner: implementing agent, owner signs off on device. Scope is existing UI modification; no scaffolding or dependencies.

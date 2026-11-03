@@ -51,8 +51,9 @@ export function resolveInitialLocale(options: {
 }
 
 export function applyDocumentLocale(locale: Locale): void {
-  document.documentElement.lang = locale;
-  document.documentElement.dir = locale === "fa" ? "rtl" : "ltr";
+  const root = document.getElementById("cafe24-admin-root") ?? document.documentElement;
+  root.lang = locale;
+  root.dir = locale === "fa" ? "rtl" : "ltr";
 }
 
 export function writeLocaleQuery(locale: Locale): void {
