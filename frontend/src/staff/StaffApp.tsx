@@ -9,6 +9,7 @@ import { Input } from "@/ui/Input";
 import { Skeleton } from "@/ui/Skeleton";
 import { useToast } from "@/ui/Toast";
 import { staffGet, staffMutate, type ApiError } from "@/api/client";
+import { TableOrder } from "./TableOrder";
 import {
   pushPermissionState,
   registerCafe24ServiceWorker,
@@ -50,7 +51,7 @@ type FeedCall = {
   created_at: string;
 };
 
-type Tab = "live" | "history";
+type Tab = "live" | "history" | "create";
 
 const NEXT: Record<string, string | null> = {
   submitted: "accepted",
@@ -370,6 +371,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
       {!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
       {!embedded && window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
       <nav className="c24-panel-nav" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
+        {can("c24_update_orders") && can("c24_view_orders") && <Button variant={tab === "create" ? "primary" : "secondary"} onClick={() => setTab("create")}>
+          {locale === "fa" ? "ثبت سفارش میز" : "New table order"}
+        </Button>}
         <Button variant={tab === "live" ? "primary" : "secondary"} onClick={() => setTab("live")}>
           {locale === "fa" ? "زنده" : "Live"}
         </Button>
@@ -484,6 +488,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
         </>
       ) : null}
 
+      {tab === "create" && can("c24_update_orders") && can("c24_view_orders") && <TableOrder onCreated={loadSnapshot} />}
       {tab === "history" ? (
         <section className="c24-stack">
           <h2 className="c24-section-title">{locale === "fa" ? "تاریخچه" : "History"}</h2>

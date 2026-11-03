@@ -342,7 +342,7 @@ final class Products {
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
 	 */
-	private static function parse_input( array $input, ?int $self_id, string $status, bool $is_patch ) {
+	public static function parse_input( array $input, ?int $self_id, string $status, bool $is_patch ) {
 		unset( $self_id, $is_patch );
 		$status_v = Validation::enum( $status, self::ALLOWED_STATUS, 'status' );
 		if ( is_wp_error( $status_v ) ) {

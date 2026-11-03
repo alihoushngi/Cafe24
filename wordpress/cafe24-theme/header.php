@@ -18,8 +18,6 @@ $cafe24_html_dir  = 'fa' === $cafe24_html_lang ? 'rtl' : 'ltr';
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="referrer" content="no-referrer">
 	<meta name="theme-color" content="#eec895">
-	<link rel="manifest" href="<?php echo esc_url( rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ) ); ?>">
-	<link rel="apple-touch-icon" href="<?php echo esc_url( CAFE24_THEME_URI . '/assets/dist/icons/icon-192.png' ); ?>">
 	<script>
 	(function () {
 		try {

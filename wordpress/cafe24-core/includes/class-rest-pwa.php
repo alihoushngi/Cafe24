@@ -24,6 +24,19 @@ final class Rest_Pwa {
 	public static function register(): void {
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 		add_filter( 'rest_pre_serve_request', array( self::class, 'serve_javascript' ), 10, 4 );
+		add_action( 'wp_head', array( self::class, 'brand_head' ), 100 );
+		add_action( 'admin_head', array( self::class, 'brand_head' ), 100 );
+	}
+
+	/** Browser and iOS home-screen identity; scoped to our admin page. */
+	public static function brand_head(): void {
+		if ( is_admin() && ( ! function_exists( 'get_current_screen' ) || 'toplevel_page_cafe24' !== get_current_screen()->id ) ) { return; }
+		$staff = is_admin() || is_page( 'staff' ) || is_page_template( 'templates/staff.php' );
+		$base = CAFE24_CORE_URL . 'assets/dist/icons/';
+		echo '<link rel="icon" type="image/png" sizes="32x32" href="' . esc_url( $base . 'favicon-32.png?v=' . CAFE24_CORE_VERSION ) . '">';
+		echo '<link rel="apple-touch-icon" sizes="180x180" href="' . esc_url( $base . 'apple-touch-icon.png?v=' . CAFE24_CORE_VERSION ) . '">';
+		echo '<meta name="apple-mobile-web-app-title" content="cafe24"><meta name="apple-mobile-web-app-capable" content="yes">';
+		echo '<link rel="manifest" href="' . esc_url( add_query_arg( 'entry', $staff ? 'staff' : 'menu', rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ) ) ) . '">';
 	}
 
 	/** Output JavaScript without REST JSON string serialization. */
@@ -84,15 +97,17 @@ final class Rest_Pwa {
 	 * @param WP_REST_Request $request Request.
 	 */
 	public static function manifest( WP_REST_Request $request ): WP_REST_Response {
-		unset( $request );
 		$home = trailingslashit( home_url( '/' ) );
+		$staff_page = get_page_by_path( 'staff' );
+		$start = 'staff' === $request->get_param( 'entry' ) ? ( $staff_page ? get_permalink( $staff_page ) : home_url( '/staff/' ) ) : $home;
 		$icon_base = trailingslashit( defined( 'CAFE24_THEME_URI' ) ? CAFE24_THEME_URI : home_url( '/' ) ) . 'assets/dist/icons/';
 		$data = array(
-			'name'             => 'Cafe 24',
-			'short_name'       => 'Cafe24',
+			'name'             => 'cafe24',
+			'short_name'       => 'cafe24',
+			'id'               => $start,
 			'name_fa'          => 'کافه ۲۴',
 			'description'      => 'In-hall cafe menu and staff panels',
-			'start_url'        => $home,
+			'start_url'        => $start,
 			'scope'            => $home,
 			'display'          => 'standalone',
 			'background_color' => '#faf7f2',
@@ -101,13 +116,13 @@ final class Rest_Pwa {
 			'dir'              => 'rtl',
 			'icons'            => array(
 				array(
-					'src'     => $icon_base . 'icon-192.png',
+					'src'     => $icon_base . 'icon-192.png?v=' . CAFE24_CORE_VERSION,
 					'sizes'   => '192x192',
 					'type'    => 'image/png',
 					'purpose' => 'any',
 				),
 				array(
-					'src'     => $icon_base . 'icon-512.png',
+					'src'     => $icon_base . 'icon-512.png?v=' . CAFE24_CORE_VERSION,
 					'sizes'   => '512x512',
 					'type'    => 'image/png',
 					'purpose' => 'any maskable',

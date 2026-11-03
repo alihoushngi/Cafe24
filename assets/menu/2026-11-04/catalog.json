@@ -1,0 +1,956 @@
+{
+  "currency": "toman",
+  "source_price_multiplier": 1000,
+  "products": [
+    {
+      "key": "cafe24-menu-20261104-01-01",
+      "name_fa": "اسپرسو سینگل",
+      "name_en": "Single Espresso",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 110000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-01.webp",
+      "source_file": "Menu Imgs/Coffees/Espersso Single.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-02",
+      "name_fa": "اسپرسو دبل",
+      "name_en": "Double Espresso",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 150000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-02.webp",
+      "source_file": "Menu Imgs/Coffees/Espresso Double.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-03",
+      "name_fa": "لاته",
+      "name_en": "Latte",
+      "description_fa": "گرم یا سرد",
+      "description_en": "Hot or iced",
+      "price_toman": 200000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-03.webp",
+      "source_file": "Menu Imgs/Coffees/Latte.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-04",
+      "name_fa": "موکا",
+      "name_en": "Mocha",
+      "description_fa": "گرم یا سرد",
+      "description_en": "Hot or iced",
+      "price_toman": 250000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-04.webp",
+      "source_file": "Menu Imgs/Coffees/Mocka.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-05",
+      "name_fa": "آمریکانو",
+      "name_en": "Americano",
+      "description_fa": "گرم یا سرد",
+      "description_en": "Hot or iced",
+      "price_toman": 170000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-05.webp",
+      "source_file": "Menu Imgs/Coffees/Americano.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-06",
+      "name_fa": "کارامل ماکیاتو",
+      "name_en": "Caramel Macchiato",
+      "description_fa": "گرم یا سرد",
+      "description_en": "Hot or iced",
+      "price_toman": 250000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 5,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-06.webp",
+      "source_file": "Menu Imgs/Coffees/Caramel Machiatto.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-07",
+      "name_fa": "هات چاکلت",
+      "name_en": "Hot Chocolate",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 200000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 6,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-07.webp",
+      "source_file": "Menu Imgs/Coffees/Hot chocolatte.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-08",
+      "name_fa": "کاپوچینو",
+      "name_en": "Cappuccino",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 220000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 7,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-08.webp",
+      "source_file": "Menu Imgs/Coffees/Cappuchino.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-09",
+      "name_fa": "آفوگاتو",
+      "name_en": "Affogato",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 250000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 8,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-09.webp",
+      "source_file": "Menu Imgs/Coffees/Affogato.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-10",
+      "name_fa": "آفوگاتو پسته",
+      "name_en": "Pistachio Affogato",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 320000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 9,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-10.webp",
+      "source_file": "Menu Imgs/Coffees/Pesstacho affogatto.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-01-11",
+      "name_fa": "آفوگاتو لوتوس",
+      "name_en": "Lotus Affogato",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 360000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 10,
+      "category": {
+        "name_fa": "نوشیدنی بر پایه قهوه",
+        "name_en": "Coffee",
+        "sort_order": 0
+      },
+      "image_file": "images/cafe24-menu-20261104-01-11.webp",
+      "source_file": "Menu Imgs/Coffees/Affogatto Lutus.png",
+      "source_photo": "IMG_5928.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-02-01",
+      "name_fa": "چای لاهیجان کوچک",
+      "name_en": "Small Lahijan Tea",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 80000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "چای و دمنوش",
+        "name_en": "Tea & Infusions",
+        "sort_order": 1
+      },
+      "image_file": "images/cafe24-menu-20261104-02-01.webp",
+      "source_file": "Menu Imgs/Tea/Tea Small.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-02-02",
+      "name_fa": "چای لاهیجان بزرگ",
+      "name_en": "Large Lahijan Tea",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 120000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "چای و دمنوش",
+        "name_en": "Tea & Infusions",
+        "sort_order": 1
+      },
+      "image_file": "images/cafe24-menu-20261104-02-02.webp",
+      "source_file": "Menu Imgs/Tea/Tea Big.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-02-03",
+      "name_fa": "چای ماسالا",
+      "name_en": "Masala Tea",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 280000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "چای و دمنوش",
+        "name_en": "Tea & Infusions",
+        "sort_order": 1
+      },
+      "image_file": "images/cafe24-menu-20261104-02-03.webp",
+      "source_file": "Menu Imgs/Tea/Masala Tea.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-02-04",
+      "name_fa": "دمنوش زعفران",
+      "name_en": "Saffron Infusion",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 150000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "چای و دمنوش",
+        "name_en": "Tea & Infusions",
+        "sort_order": 1
+      },
+      "image_file": "images/cafe24-menu-20261104-02-04.webp",
+      "source_file": "Menu Imgs/Tea/Saffron Tea.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-03-01",
+      "name_fa": "شیک شکلات",
+      "name_en": "Chocolate Shake",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 350000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "شیک",
+        "name_en": "Shakes",
+        "sort_order": 2
+      },
+      "image_file": "images/cafe24-menu-20261104-03-01.webp",
+      "source_file": "Menu Imgs/Shake/Chocolatte.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-03-02",
+      "name_fa": "شیک لوتوس",
+      "name_en": "Lotus Shake",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 360000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "شیک",
+        "name_en": "Shakes",
+        "sort_order": 2
+      },
+      "image_file": "images/cafe24-menu-20261104-03-02.webp",
+      "source_file": "Menu Imgs/Shake/Lutus.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-03-03",
+      "name_fa": "شیک کره بادام زمینی",
+      "name_en": "Peanut Butter Shake",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 355000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "شیک",
+        "name_en": "Shakes",
+        "sort_order": 2
+      },
+      "image_file": "images/cafe24-menu-20261104-03-03.webp",
+      "source_file": "Menu Imgs/Shake/Badam Zamini .png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-03-04",
+      "name_fa": "شیک موز",
+      "name_en": "Banana Shake",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 360000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "شیک",
+        "name_en": "Shakes",
+        "sort_order": 2
+      },
+      "image_file": "images/cafe24-menu-20261104-03-04.webp",
+      "source_file": "Menu Imgs/Shake/Bannana.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-03-05",
+      "name_fa": "شیک وانیل",
+      "name_en": "Vanilla Shake",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 330000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "شیک",
+        "name_en": "Shakes",
+        "sort_order": 2
+      },
+      "image_file": "images/cafe24-menu-20261104-03-05.webp",
+      "source_file": "Menu Imgs/Shake/Vannila.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-04-01",
+      "name_fa": "کیک روز",
+      "name_en": "Cake of the Day",
+      "description_fa": "قیمت روز؛ لطفاً از گارسون بپرسید.",
+      "description_en": "Daily price; please ask your waiter.",
+      "price_toman": null,
+      "available": false,
+      "status": "draft",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "کیک",
+        "name_en": "Cake",
+        "sort_order": 3
+      },
+      "image_file": "images/cafe24-menu-20261104-04-01.webp",
+      "source_file": "Menu Imgs/Cake/Cake.png",
+      "source_photo": "IMG_5929.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-01",
+      "name_fa": "جامائیکا",
+      "name_en": "Jamaica",
+      "description_fa": "سیروپ انبه، کاکتوس، سودا",
+      "description_en": "Mango syrup, cactus, soda",
+      "price_toman": 350000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-01.webp",
+      "source_file": "Menu Imgs/Mocktle/Jamaeica.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-02",
+      "name_fa": "پالمر",
+      "name_en": "Palmer",
+      "description_fa": "چای، سیروپ رز، لیمو، سودا",
+      "description_en": "Tea, rose syrup, lemon, soda",
+      "price_toman": 310000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-02.webp",
+      "source_file": "Menu Imgs/Mocktle/Palmer.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-03",
+      "name_fa": "هپی کال",
+      "name_en": "Happy Call",
+      "description_fa": "سیروپ بلو کاراسائو، لیمو، کاکتوس، سودا",
+      "description_en": "Blue curaçao syrup, lemon, cactus, soda",
+      "price_toman": 320000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-03.webp",
+      "source_file": "Menu Imgs/Mocktle/Happy Call.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-04",
+      "name_fa": "نپتون",
+      "name_en": "Neptune",
+      "description_fa": "سیروپ بلو کاراسائو، آب پرتقال، آب آناناس، سیروپ نعنا",
+      "description_en": "Blue curaçao syrup, orange juice, pineapple juice, mint syrup",
+      "price_toman": 315000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-04.webp",
+      "source_file": "Menu Imgs/Mocktle/Nepton.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-05",
+      "name_fa": "موهیتو",
+      "name_en": "Mojito",
+      "description_fa": "سیروپ موهیتو، نعنا، لیمو، سودا",
+      "description_en": "Mojito syrup, mint, lemon, soda",
+      "price_toman": 250000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-05.webp",
+      "source_file": "Menu Imgs/Mocktle/Mojito.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-06",
+      "name_fa": "رد موهیتو",
+      "name_en": "Red Mojito",
+      "description_fa": "سیروپ موهیتو، نعنا، لیمو، توت فرنگی، سودا",
+      "description_en": "Mojito syrup, mint, lemon, strawberry, soda",
+      "price_toman": 280000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 5,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-06.webp",
+      "source_file": "Menu Imgs/Mocktle/Red Mojito.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-07",
+      "name_fa": "کرملین",
+      "name_en": "Kremlin",
+      "description_fa": "سیروپ کرن بری، لیمو، آب آلبالو، سودا",
+      "description_en": "Cranberry syrup, lemon, sour cherry juice, soda",
+      "price_toman": 320000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 6,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-07.webp",
+      "source_file": "Menu Imgs/Mocktle/Cremlin.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-08",
+      "name_fa": "مالت ۲۴",
+      "name_en": "Malt 24",
+      "description_fa": "مالت کلاسیک، دلال، لیمو",
+      "description_en": "Classic malt, dalal herb blend, lemon",
+      "price_toman": 120000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 7,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-08.webp",
+      "source_file": "Menu Imgs/Mocktle/Malt 24.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-05-09",
+      "name_fa": "مزه کلاسیک ۲۴",
+      "name_en": "Classic Mezze 24",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 450000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 8,
+      "category": {
+        "name_fa": "ماکتیل",
+        "name_en": "Mocktails",
+        "sort_order": 4
+      },
+      "image_file": "images/cafe24-menu-20261104-05-09.webp",
+      "source_file": "Menu Imgs/Mocktle/Maze classic 24.png",
+      "source_photo": "IMG_5930.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-01",
+      "name_fa": "سیب ساده",
+      "name_en": "Classic Fries",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 350000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-01.webp",
+      "source_file": "Menu Imgs/Apetizer/Simple sib.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-02",
+      "name_fa": "سیب تنوری",
+      "name_en": "Oven Potatoes",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 380000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-02.webp",
+      "source_file": "Menu Imgs/Apetizer/oven sib.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-03",
+      "name_fa": "سیب با سس قارچ و خامه",
+      "name_en": "Fries with Creamy Mushroom Sauce",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 420000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-03.webp",
+      "source_file": "Menu Imgs/Apetizer/Sib mashroom cream.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-04",
+      "name_fa": "سالاد سزار با مرغ سوخاری",
+      "name_en": "Caesar Salad with Crispy Chicken",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 680000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-04.webp",
+      "source_file": "Menu Imgs/Apetizer/Cesar Salad.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-05",
+      "name_fa": "سالاد فصل",
+      "name_en": "Seasonal Salad",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 400000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-05.webp",
+      "source_file": "Menu Imgs/Apetizer/Season Salad.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-06-06",
+      "name_fa": "سالاد فرش",
+      "name_en": "Fresh Salad",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 600000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 5,
+      "category": {
+        "name_fa": "پیش غذا",
+        "name_en": "Appetizers",
+        "sort_order": 5
+      },
+      "image_file": "images/cafe24-menu-20261104-06-06.webp",
+      "source_file": "Menu Imgs/Apetizer/Fresh Salad.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-07-01",
+      "name_fa": "پنه آلفردو",
+      "name_en": "Penne Alfredo",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 590000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "پاستا",
+        "name_en": "Pasta",
+        "sort_order": 6
+      },
+      "image_file": "images/cafe24-menu-20261104-07-01.webp",
+      "source_file": "Menu Imgs/Pene/Pene Alfredo.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-07-02",
+      "name_fa": "بلونیز",
+      "name_en": "Penne Bolognese",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 690000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "پاستا",
+        "name_en": "Pasta",
+        "sort_order": 6
+      },
+      "image_file": "images/cafe24-menu-20261104-07-02.webp",
+      "source_file": "Menu Imgs/Pene/Bolognese pene.png",
+      "source_photo": "IMG_5931.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-08-01",
+      "name_fa": "پنینی مرغ و قارچ",
+      "name_en": "Chicken & Mushroom Panini",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 730000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "پنینی",
+        "name_en": "Panini",
+        "sort_order": 7
+      },
+      "image_file": "images/cafe24-menu-20261104-08-01.webp",
+      "source_file": "Menu Imgs/Penini/mashroom chicken.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-08-02",
+      "name_fa": "پنینی گوشت",
+      "name_en": "Beef Panini",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 870000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "پنینی",
+        "name_en": "Panini",
+        "sort_order": 7
+      },
+      "image_file": "images/cafe24-menu-20261104-08-02.webp",
+      "source_file": "Menu Imgs/Penini/beef.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-08-03",
+      "name_fa": "پنینی رست بیف",
+      "name_en": "Roast Beef Panini",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 890000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "پنینی",
+        "name_en": "Panini",
+        "sort_order": 7
+      },
+      "image_file": "images/cafe24-menu-20261104-08-03.webp",
+      "source_file": "Menu Imgs/Penini/Roast Beef.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-08-04",
+      "name_fa": "پنینی چیکن آلفردو",
+      "name_en": "Chicken Alfredo Panini",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 820000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "پنینی",
+        "name_en": "Panini",
+        "sort_order": 7
+      },
+      "image_file": "images/cafe24-menu-20261104-08-04.webp",
+      "source_file": "Menu Imgs/Penini/chicken Alfredo.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-08-05",
+      "name_fa": "پنینی پپرونی",
+      "name_en": "Pepperoni Panini",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 710000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "پنینی",
+        "name_en": "Panini",
+        "sort_order": 7
+      },
+      "image_file": "images/cafe24-menu-20261104-08-05.webp",
+      "source_file": "Menu Imgs/Penini/peproni.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-01",
+      "name_fa": "آب معدنی",
+      "name_en": "Mineral Water",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 20000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 0,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-01.webp",
+      "source_file": "Menu Imgs/Drink/water.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-02",
+      "name_fa": "دوغ قوطی",
+      "name_en": "Canned Doogh",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 80000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 1,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-02.webp",
+      "source_file": "Menu Imgs/Drink/doogh.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-03",
+      "name_fa": "نوشابه کوکاکولا",
+      "name_en": "Coca-Cola",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 95000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 2,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-03.webp",
+      "source_file": "Menu Imgs/Drink/Cokacola.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-04",
+      "name_fa": "نوشابه فانتا",
+      "name_en": "Fanta",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 95000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 3,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-04.webp",
+      "source_file": "Menu Imgs/Drink/Fanta.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-05",
+      "name_fa": "نوشابه اسپرایت",
+      "name_en": "Sprite",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 95000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 4,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-05.webp",
+      "source_file": "Menu Imgs/Drink/Sprite.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-06",
+      "name_fa": "ماءالشعیر لیمویی",
+      "name_en": "Lemon Malt Beverage",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 100000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 5,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-06.webp",
+      "source_file": "Menu Imgs/Drink/lemon.png",
+      "source_photo": "IMG_5932.HEIC"
+    },
+    {
+      "key": "cafe24-menu-20261104-09-07",
+      "name_fa": "ماءالشعیر استوایی",
+      "name_en": "Tropical Malt Beverage",
+      "description_fa": "",
+      "description_en": "",
+      "price_toman": 100000,
+      "available": true,
+      "status": "publish",
+      "sort_order": 6,
+      "category": {
+        "name_fa": "نوشیدنی",
+        "name_en": "Drinks",
+        "sort_order": 8
+      },
+      "image_file": "images/cafe24-menu-20261104-09-07.webp",
+      "source_file": "Menu Imgs/Drink/Ostova.png",
+      "source_photo": "IMG_5932.HEIC"
+    }
+  ]
+}

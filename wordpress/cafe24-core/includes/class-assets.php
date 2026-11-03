@@ -127,6 +127,7 @@ final class Assets {
 			'brandNameFa' => 'کافه ۲۴',
 			'brandNameEn' => 'Cafe 24',
 			'entry'       => 'admin',
+			'userId' => get_current_user_id(),
 			'capabilities' => Capabilities::current(),
 			'usersUrl' => current_user_can( 'manage_options' ) && current_user_can( 'edit_users' ) ? admin_url( 'users.php?role=waiter' ) : null,
 			'logoutUrl' => html_entity_decode( wp_logout_url(), ENT_QUOTES, 'UTF-8' ),

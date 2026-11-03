@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface Cafe24Bootstrap {
+	userId?: number;
   restUrl: string;
   nonce: string;
   locale: "fa" | "en";

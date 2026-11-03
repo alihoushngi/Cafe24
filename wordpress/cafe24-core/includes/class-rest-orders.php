@@ -79,11 +79,23 @@ final class Rest_Orders {
 			'cafe24/v1',
 			'/staff/orders',
 			array(
+				array(
 				'methods'             => 'GET',
 				'callback'            => array( self::class, 'staff_list' ),
 				'permission_callback' => $view,
+				),
+				array(
+					'methods' => 'POST',
+					'callback' => array( self::class, 'staff_create' ),
+					'permission_callback' => array( self::class, 'can_create' ),
+				),
 			)
 		);
+		register_rest_route( 'cafe24/v1', '/staff/order-tables', array(
+			'methods' => 'GET',
+			'callback' => array( self::class, 'order_tables' ),
+			'permission_callback' => array( self::class, 'can_create' ),
+		) );
 		register_rest_route(
 			'cafe24/v1',
 			'/staff/orders/(?P<id>\d+)',
@@ -136,6 +148,26 @@ final class Rest_Orders {
 	 * @param WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
+	public static function can_create() {
+		$auth = Staff_Auth::authorize( Capabilities::UPDATE_ORDERS );
+		return is_wp_error( $auth ) ? $auth : Staff_Auth::authorize( Capabilities::VIEW_ORDERS );
+	}
+
+	/** Active labels only, without QR credentials or table-management privileges. */
+	public static function order_tables() {
+		global $wpdb;
+		$rows = $wpdb->get_results( "SELECT id, label FROM {$wpdb->prefix}c24_tables WHERE active=1 ORDER BY id", ARRAY_A );
+		if ( null === $rows ) { return Http::error( 'temporarily_unavailable', 'Could not load tables.', 503 ); }
+		return Http::success( array_map( static fn( $row ) => array( 'id' => (int) $row['id'], 'label' => $row['label'] ), $rows ) );
+	}
+
+	public static function staff_create( WP_REST_Request $request ) {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) { return Http::error( 'validation_error', 'JSON object required.', 400 ); }
+		$result = Orders::create_from_staff( $body, (string) $request->get_header( 'Idempotency-Key' ) );
+		return is_wp_error( $result ) ? $result : Http::success( $result['order'], $result['created'] ? 201 : 200 );
+	}
+
 	public static function create( WP_REST_Request $request ) {
 		$key = $request->get_header( 'Idempotency-Key' );
 		if ( ! is_string( $key ) || '' === $key ) {

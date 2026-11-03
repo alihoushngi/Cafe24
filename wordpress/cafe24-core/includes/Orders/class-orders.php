@@ -39,6 +39,22 @@ final class Orders {
 		if ( is_wp_error( $session ) ) {
 			return $session;
 		}
+		return self::create_for_table( $body, $idempotency_key, (int) $session['id'], (int) $session['table_id'], null );
+	}
+
+	/** Staff orders have no guest owner; session_id=0 is reserved (no FK). */
+	public static function create_from_staff( array $body, string $idempotency_key ) {
+		foreach ( array( \Cafe24\Capabilities::VIEW_ORDERS, \Cafe24\Capabilities::UPDATE_ORDERS ) as $cap ) {
+			$auth = Staff_Auth::authorize( $cap );
+			if ( is_wp_error( $auth ) ) { return $auth; }
+		}
+		$table_id = Validation::positive_int_id( $body['table_id'] ?? null );
+		if ( is_wp_error( $table_id ) ) { return $table_id; }
+		return self::create_for_table( $body, $idempotency_key, 0, $table_id, Staff_Auth::actor_id() );
+	}
+
+	/** One pricing/transaction path for both customer and waiter orders. */
+	private static function create_for_table( array $body, string $idempotency_key, int $session_id, int $table_id, ?int $actor_id ) {
 
 		$settings = Settings::all();
 		if ( empty( $settings['open'] ) ) {
@@ -49,16 +65,16 @@ final class Orders {
 		if ( ! preg_match( '/^[A-Za-z0-9\-]{8,64}$/', $key ) ) {
 			return Http::error( 'validation_error', __( 'Invalid Idempotency-Key.', 'cafe24' ), 400, array( 'fields' => array( 'Idempotency-Key' ) ) );
 		}
+		if ( null !== $actor_id ) { $key = hash( 'sha256', 'staff:' . $actor_id . ':' . $key ); }
 
 		$canonical = self::canonicalize_request( $body );
 		if ( is_wp_error( $canonical ) ) {
 			return $canonical;
 		}
+		if ( null !== $actor_id ) { $canonical['table_id'] = $table_id; }
 		$request_hash = hash( 'sha256', (string) wp_json_encode( $canonical ) );
 
 		global $wpdb;
-		$session_id = (int) $session['id'];
-		$table_id   = (int) $session['table_id'];
 		$existing   = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT id, request_hash FROM ' . $wpdb->prefix . 'c24_orders WHERE session_id = %d AND idempotency_key = %s',
@@ -152,7 +168,7 @@ final class Orders {
 					throw new \RuntimeException( 'item_insert' );
 				}
 			}
-			$event_id = Events::append_or_throw( $order_id, null, null, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'] ) );
+			$event_id = Events::append_or_throw( $order_id, null, $actor_id, 'order_created', null, Order_Status::SUBMITTED, array( 'total_toman' => $priced['total'], 'source' => null === $actor_id ? 'guest' : 'staff' ) );
 			$wpdb->query( 'COMMIT' );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );

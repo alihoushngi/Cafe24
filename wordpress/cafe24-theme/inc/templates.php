@@ -57,6 +57,7 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 		'brandNameFa'  => $settings['brand_name_fa'] ?? 'کافه ۲۴',
 		'brandNameEn'  => $settings['brand_name_en'] ?? 'Cafe 24',
 		'entry'        => $entry,
+		'userId' => get_current_user_id(),
 		'pluginActive' => cafe24_theme_plugin_active(),
 		'homeUrl'      => home_url( '/' ),
 		'staffUrl'     => $staff_url,

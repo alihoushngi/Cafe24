@@ -35,6 +35,17 @@ final class Rest_Catalog_Admin {
 	 */
 	public static function register_routes(): void {
 		$cap = Staff_Auth::require_cap( Capabilities::MANAGE_CATALOG );
+		register_rest_route( 'cafe24/v1', '/admin/catalog/import-product', array(
+			'methods' => 'POST',
+			'permission_callback' => $cap,
+			'callback' => static function ( WP_REST_Request $request ) {
+				if ( strlen( $request->get_body() ) > 3000000 ) { return Http::error( 'validation_error', 'Import row too large.', 413 ); }
+				$body = $request->get_json_params();
+				if ( ! is_array( $body ) ) { return Http::error( 'validation_error', 'JSON object required.', 400 ); }
+				$result = Catalog\Import::product( $body );
+				return is_wp_error( $result ) ? $result : Http::success( $result );
+			},
+		) );
 
 		register_rest_route(
 			'cafe24/v1',
