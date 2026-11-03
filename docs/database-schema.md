@@ -46,7 +46,7 @@ See `docs/catalog-api.md` for REST DTO and primary-category public behavior.
 | id | BIGINT UNSIGNED AI PK | |
 | label | VARCHAR(191) | Display label |
 | token_hash | CHAR(64) UNIQUE | SHA-256 of opaque token |
-| token_ciphertext | TEXT | libsodium secretbox (base64 nonce\|cipher) |
+| token_ciphertext | TEXT | OpenSSL AES-256-GCM (`gcm:` + base64 nonce\|tag\|cipher); legacy unprefixed secretbox readable with sodium |
 | token_key_version | SMALLINT UNSIGNED | Default 1 |
 | active | TINYINT(1) | Default 1 |
 | created_at / updated_at | DATETIME | UTC |

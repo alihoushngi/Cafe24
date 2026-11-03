@@ -1,6 +1,6 @@
 <?php
 /**
- * Table QR token encryption with libsodium.
+ * Table QR token encryption with OpenSSL; legacy sodium read support.
  *
  * @package Cafe24
  */
@@ -22,7 +22,7 @@ final class Table_Token_Crypto {
 	public const ENV_NAME    = 'CAFE24_TABLE_TOKEN_KEY';
 
 	/**
-	 * Whether sodium + valid key are available.
+	 * Whether OpenSSL + valid key are available.
 	 */
 	public static function is_ready(): bool {
 		return ! is_wp_error( self::load_key() );
@@ -39,13 +39,13 @@ final class Table_Token_Crypto {
 		if ( is_wp_error( $key ) ) {
 			return $key;
 		}
-		if ( ! function_exists( 'sodium_crypto_secretbox' ) ) {
-			return Http::error( 'configuration_error', __( 'libsodium is required for table tokens.', 'cafe24' ), 503 );
+		$nonce  = random_bytes( 12 );
+		$tag    = '';
+		$cipher = openssl_encrypt( $plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, 'cafe24-table-token-v1', 16 );
+		if ( false === $cipher ) {
+			return Http::error( 'configuration_error', __( 'Table token encryption failed.', 'cafe24' ), 503 );
 		}
-
-		$nonce      = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
-		$cipher     = sodium_crypto_secretbox( $plaintext, $nonce, $key );
-		$payload    = base64_encode( $nonce . $cipher );
+		$payload = 'gcm:' . base64_encode( $nonce . $tag . $cipher );
 		return array(
 			'ciphertext'   => $payload,
 			'key_version'  => self::KEY_VERSION,
@@ -55,7 +55,7 @@ final class Table_Token_Crypto {
 	/**
 	 * Decrypt ciphertext payload.
 	 *
-	 * @param string $ciphertext Base64(nonce|cipher).
+	 * @param string $ciphertext gcm:Base64(nonce|tag|cipher), or legacy secretbox.
 	 * @param int    $key_version Key version.
 	 * @return string|\WP_Error
 	 */
@@ -67,13 +67,20 @@ final class Table_Token_Crypto {
 		if ( is_wp_error( $key ) ) {
 			return $key;
 		}
-		$raw = base64_decode( $ciphertext, true );
-		if ( false === $raw || strlen( $raw ) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ) {
+		$gcm = str_starts_with( $ciphertext, 'gcm:' );
+		$raw = base64_decode( $gcm ? substr( $ciphertext, 4 ) : $ciphertext, true );
+		if ( false === $raw || strlen( $raw ) < ( $gcm ? 28 : 40 ) ) {
 			return Http::error( 'validation_error', __( 'Invalid ciphertext.', 'cafe24' ), 400 );
 		}
-		$nonce  = substr( $raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
-		$cipher = substr( $raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
-		$plain  = sodium_crypto_secretbox_open( $cipher, $nonce, $key );
+		if ( $gcm ) {
+			$plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), 'cafe24-table-token-v1' );
+		} else {
+			// ponytail: existing secretbox records need sodium until re-encrypted with the same token/key.
+			if ( ! function_exists( 'sodium_crypto_secretbox_open' ) ) {
+				return Http::error( 'configuration_error', __( 'Legacy table tokens need sodium for migration. Keep the original key and migrate before disabling sodium.', 'cafe24' ), 503 );
+			}
+			$plain = sodium_crypto_secretbox_open( substr( $raw, 24 ), substr( $raw, 0, 24 ), $key );
+		}
 		if ( false === $plain ) {
 			return Http::error( 'validation_error', __( 'Ciphertext authentication failed.', 'cafe24' ), 400 );
 		}
@@ -100,8 +107,8 @@ final class Table_Token_Crypto {
 	 * @return string|\WP_Error Binary key.
 	 */
 	public static function load_key() {
-		if ( ! function_exists( 'sodium_crypto_secretbox' ) ) {
-			return Http::error( 'configuration_error', __( 'libsodium extension is missing.', 'cafe24' ), 503 );
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'openssl_decrypt' ) || ! in_array( 'aes-256-gcm', openssl_get_cipher_methods(), true ) ) {
+			return Http::error( 'configuration_error', __( 'OpenSSL AES-256-GCM is required for table tokens.', 'cafe24' ), 503 );
 		}
 
 		$raw = '';
@@ -121,7 +128,7 @@ final class Table_Token_Crypto {
 		}
 
 		$decoded = base64_decode( $raw, true );
-		if ( false === $decoded || strlen( $decoded ) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES ) {
+		if ( false === $decoded || strlen( $decoded ) !== 32 ) {
 			return Http::error(
 				'configuration_error',
 				__( 'CAFE24_TABLE_TOKEN_KEY must be base64 of 32 bytes.', 'cafe24' ),

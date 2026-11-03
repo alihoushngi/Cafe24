@@ -1,5 +1,7 @@
 # Cafe24 1.0.0 — delivery audit
 
+> Hosting compatibility update (task 27): mandatory sodium replaced by OpenSSL AES-256-GCM. Packages rebuilt and fresh HTTP install + QR/session checks passed with sodium absent. Current checksums and limitations: `task/results/27.md`. The original checksums below describe the prior build, not current dist output.
+
 نسخهٔ قابل نصب روی هاست لینوکس آماده است. این گزارش جایگزین ادعای تست روی هاست/گوشی واقعی نیست. نصب و جریان تجاری روی محیط مستقل Docker از فایل‌های تحویل‌شده آزمایش شده‌اند.
 
 ## خروجی‌ها

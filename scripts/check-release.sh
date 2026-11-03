@@ -3,6 +3,8 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 sh scripts/check-remediation.sh
+docker compose exec -T wordpress php /scripts/check-token-crypto.php
+docker compose exec -T wordpress php -n /scripts/check-token-crypto.php
 node scripts/check-client.mjs
 node frontend/src/ui/check-a11y.mjs
 node scripts/check-service-worker.mjs

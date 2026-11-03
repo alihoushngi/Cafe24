@@ -59,6 +59,7 @@ final class Rest_Admin_Status {
 			'tables_ok'           => empty( $missing ),
 			'missing_tables'      => $missing,
 			'sodium_available'    => function_exists( 'sodium_crypto_secretbox' ),
+			'table_token_crypto'  => 'openssl-aes-256-gcm',
 			'table_token_key_set' => Table_Token_Crypto::is_ready(),
 			'actor_user_id'       => Staff_Auth::actor_id(),
 			'push'                => Push_Delivery::health(),

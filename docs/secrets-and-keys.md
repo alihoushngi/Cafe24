@@ -2,7 +2,9 @@
 
 ## CAFE24_TABLE_TOKEN_KEY
 
-Used by libsodium `secretbox` to encrypt table QR tokens for reprint.
+Used by OpenSSL AES-256-GCM to encrypt table QR tokens for reprint. Sodium is not required for new installs.
+
+New ciphertext uses `gcm:` + base64(12-byte nonce | 16-byte tag | ciphertext). Key version stays 1; keys, token hashes and printed QR URLs are unchanged. Existing unprefixed secretbox records remain readable when sodium is available. Before removing sodium from an existing site, re-encrypt those records using the same key and plaintext tokens; never regenerate tokens or keys to migrate.
 
 - Length: **32 raw bytes**, stored as **base64**
 - Generate (do not commit the value):

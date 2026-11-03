@@ -23,9 +23,10 @@ $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 $error = '';
 $missing = [];
 if (PHP_VERSION_ID < 80200) $missing[] = 'PHP 8.2+';
-foreach (['mysqli', 'mbstring', 'sodium', 'openssl', 'curl', 'zip', 'zlib'] as $extension) {
+foreach (['mysqli', 'mbstring', 'openssl', 'curl', 'zip', 'zlib'] as $extension) {
     if (!extension_loaded($extension)) $missing[] = $extension;
 }
+if (!function_exists('openssl_get_cipher_methods') || !in_array('aes-256-gcm', openssl_get_cipher_methods(), true)) $missing[] = 'OpenSSL AES-256-GCM';
 if (!is_writable(__DIR__)) $missing[] = 'Writable installation directory';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
