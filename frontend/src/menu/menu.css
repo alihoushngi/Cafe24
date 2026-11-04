@@ -1,5 +1,5 @@
-/* Reference: navy header, photographic category tiles, floating food cutouts. */
-.c24-customer { --shadow-cta:0 8px 24px rgb(23 43 77 / .15); background:var(--color-bg); }
+/* Reference: pale orange header, photographic category tiles, floating food cutouts. */
+.c24-customer { --shadow-cta:0 8px 24px rgb(101 69 50 / .10); background:var(--color-bg); }
 .c24-customer .c24-app { max-width:1200px; margin:auto; padding-bottom:calc(190px + env(safe-area-inset-bottom)); }
 .c24-customer .c24-app__main { gap:24px; }
 .c24-customer .c24-app__header { margin-bottom:0; border-radius:26px 26px 0 0; }
@@ -17,7 +17,7 @@
 .c24-category-tile[aria-pressed="true"] { border:2px solid var(--color-accent-text); background:var(--color-primary); color:var(--color-on-primary); }
 .c24-customer .c24-product-grid { gap:24px 18px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .c24-customer .c24-product-card { background:white; border:1px solid #f0e9e5; border-radius:24px; padding:12px; gap:8px; height:100%; box-shadow:0 8px 24px #462a1910; overflow:visible; }
-[data-tone="0"] { --food-color:var(--color-navy); }
+[data-tone="0"] { --food-color:var(--color-pale-orange); }
 [data-tone="1"] { --food-color:var(--color-lime); }
 [data-tone="2"] { --food-color:var(--color-yellow); }
 [data-tone="3"] { --food-color:var(--color-lilac); }
