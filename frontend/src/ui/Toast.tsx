@@ -8,7 +8,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 
-type ToastTone = "neutral" | "success" | "danger";
+type ToastTone = "neutral" | "success" | "danger" | "call";
 
 type ToastItem = {
   id: number;
@@ -34,7 +34,7 @@ export function ToastProvider({ children }: Props) {
     setItems((current) => [...current, { id, message, tone }]);
     window.setTimeout(() => {
       setItems((current) => current.filter((item) => item.id !== id));
-    }, 3200);
+    }, tone === "call" ? 10000 : 3200);
   }, []);
 
   const value = useMemo(() => ({ pushToast }), [pushToast]);

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { apiFetch, fetchProducts, staffGet, type ApiError, type Envelope } from "@/api/client";
+import { apiFetch, fetchCategories, fetchProducts, staffGet, type ApiError, type Envelope } from "@/api/client";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman } from "@/locale/format";
 import { Button } from "@/ui/Button";
+import { ProductCard } from "@/menu/ProductCard";
+import { menuCategories } from "@/menu/menuFeed";
+import type { PublicCategory } from "@/types/catalog";
+import "@/menu/menu.css";
 import { Input } from "@/ui/Input";
 import type { PublicProduct } from "@/types/catalog";
 
@@ -18,6 +22,7 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     try { return JSON.parse(localStorage.getItem(storage) || "null") as Intent | null; } catch { return null; }
   });
   const [tables, setTables] = useState<Table[]>([]);
+  const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [tableId, setTableId] = useState(pending ? String(pending.table_id) : "");
   const [lines, setLines] = useState<Line[]>(pending?.items ?? []);
@@ -32,7 +37,8 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   async function load() {
     setLoading(true); setError("");
     try {
-      const [ts, first] = await Promise.all([staffGet<Table[]>("staff/order-tables"), fetchProducts(new URLSearchParams({ per_page: "100" }))]);
+      const [ts, first, cats] = await Promise.all([staffGet<Table[]>("staff/order-tables"), fetchProducts(new URLSearchParams({ per_page: "100" })), fetchCategories()]);
+      setCategories(menuCategories(cats.data, null));
       const all = [...first.data];
       for (let page = 2; page <= (first.meta?.total_pages ?? 1); page++) {
         all.push(...(await fetchProducts(new URLSearchParams({ per_page: "100", page: String(page) }))).data);
@@ -99,11 +105,10 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     {!loading && !tables.length && <p>{fa ? "میز فعالی وجود ندارد." : "No active tables."}</p>}
     <Input type="search" label={fa ? "جست‌وجوی منو" : "Search menu"} value={search} onChange={e => setSearch(e.target.value)} />
     {loading ? <p role="status">{fa ? "در حال دریافت منو…" : "Loading menu…"}</p> : !visible.length ? <p>{fa ? "محصولی پیدا نشد." : "No products found."}</p> :
-      <ul className="c24-cart-list c24-staff-products" aria-label="محصولات قابل انتخاب" tabIndex={0}>{visible.map(p => <li key={p.id} className="c24-cart-row">
-        {p.image && <img src={p.image.url} alt="" width="64" height="64" loading="lazy" style={{ objectFit: "contain", borderRadius: 12 }} />}
-        <div style={{ flex: 1 }}><strong>{fa ? p.name_fa : p.name_en || p.name_fa}</strong><p>{formatPriceToman(locale, p.price_toman)}</p></div>
-        <Button variant="secondary" disabled={!p.available || !tableId || busy || !!pending || (lines.length >= 50 && !lines.some(l => l.product_id === p.id))} onClick={() => add(p)} aria-label={`${fa ? "افزودن" : "Add"} ${fa ? p.name_fa : p.name_en || p.name_fa}`}>{p.available ? (fa ? "افزودن" : "Add") : (fa ? "ناموجود" : "Unavailable")}</Button>
-      </li>)}</ul>}
+      <div className="c24-customer c24-staff-menu">{categories.map(category => {
+        const items = visible.filter(p => (categories.find(c => c.id === p.primary_category_id && p.categories.includes(c.id)) || categories.find(c => p.categories.includes(c.id)))?.id === category.id);
+        return items.length ? <section key={category.id} className="c24-menu-group"><h3>{category.name_fa}</h3><ul className="c24-product-grid">{items.map(p => <li key={p.id}><ProductCard product={p}><Button className="c24-card-add" disabled={!p.available || !tableId || busy || !!pending || (lines.length >= 50 && !lines.some(l => l.product_id === p.id))} onClick={() => add(p)}>{p.available ? `افزودن (${lines.filter(l => l.product_id === p.id).reduce((n,l) => n + l.quantity, 0).toLocaleString("fa-IR")})` : "ناموجود"}</Button></ProductCard></li>)}</ul></section> : null;
+      })}</div>}
     <h3 className="c24-section-title">{fa ? "فهرست سفارش" : "Order summary"}</h3>
     <ul className="c24-cart-list">{lines.map(l => <li key={l.product_id} className="c24-stack c24-lab-note">
       <strong>{l.name}</strong>

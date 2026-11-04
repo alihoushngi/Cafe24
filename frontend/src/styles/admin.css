@@ -56,3 +56,5 @@ dialog.c24-dialog,
   border-color:var(--color-border-strong);
 }
 #cafe24-admin-root select.c24-input { appearance:auto; background-image:none; color-scheme:light; }
+
+:is(#cafe24-admin-root,.c24-dialog,.c24-toast-viewport), :is(#cafe24-admin-root,.c24-dialog,.c24-toast-viewport) * { font-family:"Yekan Bakh",sans-serif!important; }

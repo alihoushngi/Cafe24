@@ -1,4 +1,8 @@
+import { PersianDateInput } from "@/ui/PersianDateInput";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { OrderItems } from "@/ui/OrderItems";
+import { Dialog } from "@/ui/Dialog";
 import { AppChrome } from "@/app/AppChrome";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman, formatDateTime, stateLabel, tehranInputToUtc } from "@/locale/format";
@@ -30,6 +34,8 @@ type FeedOrder = {
 };
 
 type OrderItem = {
+  image_url?: string | null;
+  product_id?: number | null;
   name_fa: string;
   name_en: string | null;
   quantity: number;
@@ -69,6 +75,17 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
   const can = (cap: string) => window.cafe24Bootstrap?.capabilities?.includes(cap) === true;
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
+  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [settleTarget, setSettleTarget] = useState<FeedOrder | null>(null);
+  const [settleMethod, setSettleMethod] = useState("cash");
+  useEffect(() => {
+    setToolbarHost(document.getElementById("c24-staff-actions"));
+    const create = () => setTab("create");
+    const live = () => setTab("live");
+    window.addEventListener("c24-staff-create", create); window.addEventListener("c24-staff-live", live);
+    return () => { window.removeEventListener("c24-staff-create", create); window.removeEventListener("c24-staff-live", live); };
+  }, []);
   const [tab, setTab] = useState<Tab>("live");
   const [orders, setOrders] = useState<FeedOrder[]>([]);
   const [calls, setCalls] = useState<FeedCall[]>([]);
@@ -154,7 +171,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
     if (seen.current) {
       const freshCalls = calls.filter(c => !seen.current!.has(`call:${c.id}`));
       const freshOrders = orders.filter(o => !seen.current!.has(`order:${o.id}`));
-      if (freshCalls.length) pushToast(locale === "fa" ? `فراخوان جدید: میز ${freshCalls.map(c => c.table_label || c.table_id).join("، ")}` : `New call: table ${freshCalls.map(c => c.table_label || c.table_id).join(", ")}`, "neutral");
+      if (freshCalls.length) pushToast(locale === "fa" ? `فراخوان جدید: میز ${freshCalls.map(c => c.table_label || c.table_id).join("، ")}` : `New call: table ${freshCalls.map(c => c.table_label || c.table_id).join(", ")}`, "call");
       if (freshOrders.length) pushToast(locale === "fa" ? `${freshOrders.length} سفارش جدید` : `${freshOrders.length} new orders`, "neutral");
     }
     seen.current = new Set(keys);
@@ -258,6 +275,21 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
+  async function deleteOrder(order: FeedOrder) {
+    if (!window.confirm(`سفارش ${order.public_code} حذف شود؟ اقلام، تسویه و اثر آن در آمار و تاریخچه حذف می‌شود. این کار برگشت‌پذیر نیست.`)) return;
+    setBusyId(Number(order.id));
+    try { await staffMutate(`admin/orders/${order.id}/delete`, "POST", { version: Number(order.version) }); setExpandedId(null); setDetail(null); await loadSnapshot(); await loadHistory(); }
+    catch (e) { pushToast((e as ApiError).message, "danger"); }
+    finally { setBusyId(null); }
+  }
+  async function settleOrder() {
+    if (!settleTarget) return;
+    setBusyId(Number(settleTarget.id));
+    try { await staffMutate(`admin/orders/${settleTarget.id}/settle`, "POST", { version: Number(settleTarget.version), method: settleMethod }); setSettleTarget(null); await loadSnapshot(); if (tab === "history") await loadHistory(); if (expandedId === Number(settleTarget.id)) await loadDetail(Number(settleTarget.id)); }
+    catch (e) { pushToast((e as ApiError).message, "danger"); }
+    finally { setBusyId(null); }
+  }
+
   async function ackCall(call: FeedCall) {
     const id = Number(call.id);
     setBusyId(id);
@@ -291,7 +323,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
     const next = NEXT[o.status];
     const open = expandedId === id;
     return (
-      <li key={String(o.id)} className="c24-cart-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+      <li key={String(o.id)} className="c24-cart-row c24-active-order" data-status={o.status}>
         <div className="c24-row" style={{ justifyContent: "space-between" }}>
           <div>
             <strong className="c24-table-identity">میز {tableLabel(o)}</strong><small className="c24-order-code">سفارش {o.public_code}</small>
@@ -303,7 +335,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
               <p className="c24-muted">{formatDateTime(locale, new Date(o.created_at))}</p>
             ) : null}
           </div>
-          <div className="c24-row">
+          <div className="c24-row c24-order-actions">
+            {can("c24_settle_orders") && o.payment_status === "unpaid" && o.status !== "cancelled" && <Button onClick={() => { setSettleTarget(o); setSettleMethod("cash"); }}>تسویه شده</Button>}
+            {window.cafe24Bootstrap?.canDeleteOrders && <Button variant="danger" loading={busyId === id} onClick={() => void deleteOrder(o)}>حذف سفارش</Button>}
             <Button variant="secondary" onClick={() => void toggleDetail(id)}>
               {open
                 ? locale === "fa"
@@ -335,20 +369,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
                     <strong>{locale === "fa" ? "یادداشت سفارش" : "Order note"}:</strong> {detail.note}
                   </p>
                 ) : null}
-                <ul className="c24-cart-list">
-                  {detail.items.map((it, idx) => (
-                    <li key={idx}>
-                      <strong>
-                        {locale === "en" ? it.name_en || it.name_fa : it.name_fa} × {it.quantity}
-                      </strong>
-                      <span className="c24-muted">
-                        {" "}
-                        {formatPriceToman(locale, it.unit_price_toman * it.quantity)}
-                      </span>
-                      {it.note ? <p className="c24-muted">{it.note}</p> : null}
-                    </li>
-                  ))}
-                </ul>
+                <OrderItems items={detail.items} />
                 <h3 className="c24-section-title">{locale === "fa" ? "زمان‌خط" : "Timeline"}</h3>
                 <ol className="c24-status-steps">
                   {detail.events.map((ev) => (
@@ -366,11 +387,8 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
     );
   }
 
-  const content = (
-    <>
-      <div className="c24-staff-links">{!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
-      {!embedded && window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
-      </div><nav className="c24-panel-nav c24-staff-toolbar" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
+  const toolbar = (
+    <nav onClick={() => { if (embedded) window.dispatchEvent(new Event("c24-show-live")); }} className="c24-panel-nav c24-staff-toolbar" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
         {can("c24_update_orders") && can("c24_view_orders") && <Button variant={tab === "create" ? "primary" : "secondary"} onClick={() => setTab("create")}>
           {locale === "fa" ? "ثبت سفارش میز" : "New table order"}
         </Button>}
@@ -411,6 +429,14 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
           {pushState === "subscribed" ? (locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled") : (locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications")}
         </Button>
       </nav>
+  );
+
+  const content = (
+    <>
+      <Dialog open={!!settleTarget} variant="sheet" title="ثبت تسویه حضوری" closeLabel={t("close")} onClose={() => setSettleTarget(null)}><p>سفارش {settleTarget?.public_code} · میز {settleTarget && tableLabel(settleTarget)}</p><strong>{formatPriceToman(locale, Number(settleTarget?.total_toman ?? 0))}</strong><label className="c24-field"><span>روش پرداخت</span><select className="c24-input" value={settleMethod} onChange={e => setSettleMethod(e.target.value)}><option value="cash">نقد</option><option value="card_terminal">کارت‌خوان</option><option value="other">سایر</option></select></label><Button loading={busyId !== null} onClick={() => void settleOrder()}>تأیید دریافت مبلغ و تسویه</Button></Dialog>
+      <div className="c24-staff-links">{!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
+      {!embedded && window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
+      </div>{embedded ? toolbarHost ? createPortal(toolbar, toolbarHost) : null : toolbar}
 
       <p className="c24-sync" role="status">{lastSync ? `${locale === "fa" ? "آخرین همگام‌سازی" : "Last synced"}: ${formatDateTime(locale, lastSync)}` : locale === "fa" ? "در حال اتصال…" : "Connecting…"}</p>
       {loading ? <Skeleton lines={4} block /> : null}
@@ -482,7 +508,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
                 body={locale === "fa" ? "سفارش‌های باز اینجا هستند" : "Open orders show here"}
               />
             ) : (
-              <ul className="c24-cart-list">{orders.map((o) => renderOrderCard(o, true))}</ul>
+              <div className="c24-stack">{Array.from(new Set(orders.map(tableLabel))).map(label => <section key={label} className="c24-table-orders"><h3>میز {label} · {orders.filter(o => tableLabel(o) === label).length.toLocaleString("fa-IR")} سفارش</h3><ul className="c24-cart-list">{orders.filter(o => tableLabel(o) === label).map(o => renderOrderCard(o, true))}</ul></section>)}</div>
             )}
           </section>}
         </div>
@@ -492,7 +518,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
       {tab === "history" ? (
         <section className="c24-stack">
           <h2 className="c24-section-title">{locale === "fa" ? "تاریخچه" : "History"}</h2>
-          <div className="c24-row">
+<Button variant="secondary" onClick={() => setFiltersOpen(true)}>فیلتر تاریخچه</Button><Dialog open={filtersOpen} variant="sheet" title="فیلتر تاریخچه" closeLabel={t("close")} onClose={() => setFiltersOpen(false)}>          <div className="c24-row">
             <Input
               label={locale === "fa" ? "شناسه میز" : "Table id"}
               value={filterTable}
@@ -519,12 +545,13 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
                 ))}
               </select>
             </label>
-            <Input type="datetime-local" label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"} value={filterFrom} onChange={e => { setFilterFrom(e.target.value); setHistoryPage(1); }} />
-            <Input type="datetime-local" label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"} value={filterTo} onChange={e => { setFilterTo(e.target.value); setHistoryPage(1); }} />
+            <PersianDateInput  label={locale === "fa" ? "از (شمسی، تهران)" : "From (Persian, Tehran)"} value={filterFrom} onChange={value => { setFilterFrom(value); setHistoryPage(1); }} />
+            <PersianDateInput  label={locale === "fa" ? "تا (شمسی، تهران)" : "To (Persian, Tehran)"} value={filterTo} onChange={value => { setFilterTo(value); setHistoryPage(1); }} />
             <Button variant="secondary" onClick={() => void loadHistory()}>
               {t("retry")}
             </Button>
           </div>
+<Button onClick={() => setFiltersOpen(false)}>نمایش نتایج</Button></Dialog>
           {history.length === 0 ? (
             <EmptyState
               title={locale === "fa" ? "خالی" : "Empty"}

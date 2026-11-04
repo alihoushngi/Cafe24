@@ -1,3 +1,4 @@
+import { PersianDateInput } from "@/ui/PersianDateInput";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { AppChrome } from "@/app/AppChrome";
@@ -9,6 +10,8 @@ import { ErrorState } from "@/ui/ErrorState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useToast } from "@/ui/Toast";
 import { Input } from "@/ui/Input";
+import { OrderItems } from "@/ui/OrderItems";
+import { MenuIcon } from "@/menu/MenuIcons";
 import { Dialog } from "@/ui/Dialog";
 import { staffGet, staffMutate, staffList, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
@@ -38,6 +41,8 @@ type AdminOrder = {
   note?: string | null;
   created_at?: string;
   items?: Array<{
+    product_id?: number | null;
+    image_url?: string | null;
     name_fa: string;
     name_en: string | null;
     quantity: number;
@@ -94,7 +99,16 @@ export function AdminApp() {
     tables: can("c24_manage_tables"), orders: can("c24_view_orders"),
     reviews: can("c24_moderate_reviews"), settings: can("c24_manage_settings"),
   };
+  useEffect(() => {
+    const show = () => { setTab("live"); setNavigationOpen(false); };
+    window.addEventListener("c24-show-live", show);
+    return () => window.removeEventListener("c24-show-live", show);
+  }, []);
   const [tab, setTab] = useState<Tab>(() => (Object.keys(allowed) as Tab[]).find(key => allowed[key]) ?? "live");
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [tableCreateOpen, setTableCreateOpen] = useState(false);
+  const [orderFiltersOpen, setOrderFiltersOpen] = useState(false);
+  const [reviewFiltersOpen, setReviewFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -182,7 +196,7 @@ export function AdminApp() {
     setBusy(true);
     try {
       await staffMutate("admin/tables", "POST", { label: newTableLabel.trim() });
-      setNewTableLabel("");
+      setNewTableLabel(""); setTableCreateOpen(false);
       pushToast(locale === "fa" ? "میز اضافه شد" : "Table added", "success");
       await loadTab();
     } catch (e) {
@@ -357,6 +371,14 @@ img{width:280px;height:280px}
     } finally { setBusy(false); }
   }
 
+  async function deleteOrder(order: AdminOrder) {
+    if (!window.confirm(`سفارش ${order.public_code} حذف شود؟ اقلام، تسویه و اثر آن در آمار و تاریخچه حذف می‌شود. این کار برگشت‌پذیر نیست.`)) return;
+    setBusy(true);
+    try { await staffMutate(`admin/orders/${order.id}/delete`, "POST", { version: order.version }); setOrderDetail(null); await loadTab(); }
+    catch (e) { pushToast((e as ApiError).message, "danger"); }
+    finally { setBusy(false); }
+  }
+
   async function moderateReview(id: number, status: string) {
     setBusy(true);
     try {
@@ -402,20 +424,11 @@ img{width:280px;height:280px}
       title={t("entryAdmin")}
       subtitle={locale === "fa" ? "مدیریت سالن" : "Hall management"}
     >
-      <nav className="c24-panel-nav c24-admin-nav" aria-label={locale === "fa" ? "مدیریت" : "Admin"}>
-        <select className="c24-input c24-mobile-nav" aria-label={locale === "fa" ? "بخش‌های کافه" : "Cafe sections"} value={tab} onChange={e => setTab(e.target.value as Tab)}>
-          {tabs.filter(item => allowed[item.id]).map(item => <option key={item.id} value={item.id}>{locale === "fa" ? item.fa : item.en}</option>)}
-        </select>
-        {tabs.filter(item => allowed[item.id]).map((item) => (
-          <Button
-            key={item.id}
-            variant={tab === item.id ? "primary" : "secondary"}
-            onClick={() => setTab(item.id)}
-          >
-            {locale === "fa" ? item.fa : item.en}
-          </Button>
-        ))}
+      <nav className="c24-admin-nav c24-ops-dock" aria-label="مدیریت کافه">
+        {tabs.filter(item => allowed[item.id] && ["live", "orders", "catalog"].includes(item.id)).map(item => <button key={item.id} aria-current={tab === item.id ? "page" : undefined} onClick={() => { setTab(item.id); if (item.id === "live") window.dispatchEvent(new Event("c24-staff-live")); }}><MenuIcon name={item.id === "live" ? "bell" : item.id === "orders" ? "orders" : "menu"} /><span>{item.id === "live" ? "سالن زنده" : item.id === "orders" ? "سفارش‌ها" : item.fa}</span></button>)}
+        <button onClick={() => setNavigationOpen(true)} aria-expanded={navigationOpen}><MenuIcon name="categories" /><span>بخش‌ها</span></button>
       </nav>
+      <Dialog open={navigationOpen} variant="sheet" title="مدیریت کافه" closeLabel={t("close")} onClose={() => setNavigationOpen(false)}><div id="c24-staff-actions" /><div className="c24-sheet-menu">{tabs.filter(item => allowed[item.id]).map(item => <Button key={item.id} variant={tab === item.id ? "primary" : "secondary"} onClick={() => { setTab(item.id); setNavigationOpen(false); }}>{item.fa}</Button>)}</div></Dialog>
 
       <div className="c24-row">
         {window.cafe24Bootstrap?.usersUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.usersUrl}>{locale === "fa" ? "گارسون‌ها و دسترسی‌ها (ویرایش حساب)" : "Waiters & permissions (edit account)"}</a>}
@@ -446,7 +459,8 @@ img{width:280px;height:280px}
 
       {!loading && !error && tab === "tables" ? (
         <section className="c24-stack">
-          <div className="c24-row">
+          <Button onClick={() => setTableCreateOpen(true)}>افزودن میز</Button>
+          <Dialog open={tableCreateOpen} variant="sheet" title="میز جدید" closeLabel={t("close")} onClose={() => setTableCreateOpen(false)}>          <div className="c24-row">
             <Input
               label={locale === "fa" ? "برچسب میز" : "Table label"}
               value={newTableLabel}
@@ -456,6 +470,7 @@ img{width:280px;height:280px}
               {locale === "fa" ? "افزودن میز" : "Add table"}
             </Button>
           </div>
+</Dialog>
           {tables.length === 0 ? (
             <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
           ) : (
@@ -498,7 +513,7 @@ img{width:280px;height:280px}
 
       {tab === "orders" ? (
         <section className="c24-stack">
-          <div className="c24-row">
+          <Button variant="secondary" onClick={() => setOrderFiltersOpen(true)}>فیلتر سفارشات</Button><Dialog open={orderFiltersOpen} variant="sheet" title="فیلتر سفارشات" closeLabel={t("close")} onClose={() => setOrderFiltersOpen(false)}>          <div className="c24-row">
             <label className="c24-field">
               <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
               <select
@@ -525,23 +540,24 @@ img{width:280px;height:280px}
                 setOrderTableId(e.target.value);
               }}
             />
-            <Input
-              type="datetime-local" label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"}
+            <PersianDateInput
+               label={locale === "fa" ? "از (شمسی، تهران)" : "From (Persian, Tehran)"}
               value={orderFrom}
-              onChange={(e) => {
+              onChange={(value) => {
                 setOrderPage(1);
-                setOrderFrom(e.target.value);
+                setOrderFrom(value);
               }}
             />
-            <Input
-              type="datetime-local" label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"}
+            <PersianDateInput
+               label={locale === "fa" ? "تا (شمسی، تهران)" : "To (Persian, Tehran)"}
               value={orderTo}
-              onChange={(e) => {
+              onChange={(value) => {
                 setOrderPage(1);
-                setOrderTo(e.target.value);
+                setOrderTo(value);
               }}
             />
           </div>
+<Button onClick={() => setOrderFiltersOpen(false)}>نمایش نتایج</Button></Dialog>
           {orders.length === 0 ? (
             <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
           ) : (
@@ -551,7 +567,7 @@ img{width:280px;height:280px}
                   <th>{locale === "fa" ? "کد" : "Code"}</th>
                   <th>{locale === "fa" ? "میز" : "Table"}</th>
                   <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
-                  <th>{locale === "fa" ? "مبلغ" : "Total"}</th>
+                  <th>تسویه</th><th>تاریخ</th><th>{locale === "fa" ? "مبلغ" : "Total"}</th>
                   <th />
                 </tr>
               </thead>
@@ -565,14 +581,15 @@ img{width:280px;height:280px}
                     </td>
                     <td>{orderTableLabel(o)}</td>
                     <td>
-                      {stateLabel(locale, o.status)} / {stateLabel(locale, o.payment_status)}
+                      {stateLabel(locale, o.status)}
                     </td>
-                    <td>{formatPriceToman(locale, o.total_toman)}</td>
+                    <td>{stateLabel(locale, o.payment_status)}</td><td>{o.created_at && formatDateTime(locale, new Date(o.created_at))}</td><td>{formatPriceToman(locale, o.total_toman)}</td>
                     <td className="c24-row">
+                      {window.cafe24Bootstrap?.canDeleteOrders && <Button variant="danger" loading={busy} onClick={() => void deleteOrder(o)}>حذف سفارش</Button>}
                       <Button variant="secondary" onClick={() => void openOrderDetail(o.id)}>
                         {locale === "fa" ? "جزئیات" : "Detail"}
                       </Button>
-                      {can("c24_settle_orders") && o.status === "served" && o.payment_status === "unpaid" ? (
+                      {can("c24_settle_orders") && o.status !== "cancelled" && o.payment_status === "unpaid" ? (
                         <Button
                           loading={busy}
                           onClick={() => {
@@ -607,12 +624,12 @@ img{width:280px;height:280px}
         </section>
       ) : null}
 
-      {tab === "reviews" ? <div className="c24-row c24-filter-bar">
+      {tab === "reviews" ? <><Button variant="secondary" onClick={() => setReviewFiltersOpen(true)}>فیلتر نظرات</Button><Dialog open={reviewFiltersOpen} variant="sheet" title="فیلتر نظرات" closeLabel={t("close")} onClose={() => setReviewFiltersOpen(false)}><div className="c24-row c24-filter-bar">
         <label className="c24-field"><span>{locale === "fa" ? "وضعیت نظر" : "Review status"}</span><select className="c24-input" value={reviewStatus} onChange={e => { setReviewStatus(e.target.value); setReviewPage(1); }}><option value="">{locale === "fa" ? "همه" : "All"}</option>{["pending", "approved", "rejected"].map(v => <option key={v} value={v}>{stateLabel(locale, v)}</option>)}</select></label>
         <Input label={locale === "fa" ? "شناسه میز" : "Table ID"} inputMode="numeric" value={reviewTable} onChange={e => { setReviewTable(e.target.value); setReviewPage(1); }} />
-        <Input type="datetime-local" label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"} value={reviewFrom} onChange={e => { setReviewFrom(e.target.value); setReviewPage(1); }} />
-        <Input type="datetime-local" label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"} value={reviewTo} onChange={e => { setReviewTo(e.target.value); setReviewPage(1); }} />
-      </div> : null}
+        <PersianDateInput  label={locale === "fa" ? "از (شمسی، تهران)" : "From (Persian, Tehran)"} value={reviewFrom} onChange={value => { setReviewFrom(value); setReviewPage(1); }} />
+        <PersianDateInput  label={locale === "fa" ? "تا (شمسی، تهران)" : "To (Persian, Tehran)"} value={reviewTo} onChange={value => { setReviewTo(value); setReviewPage(1); }} />
+      </div><Button onClick={() => setReviewFiltersOpen(false)}>نمایش نتایج</Button></Dialog></> : null}
       {!loading && !error && tab === "reviews" ? (
         <section className="c24-stack">
           {reviews.length === 0 ? (
@@ -661,6 +678,7 @@ img{width:280px;height:280px}
               onChange={(e) => setSettings((s) => ({ ...(s ?? {}), open: e.target.checked }))}
             />
           </label>
+          <Input type="number" min={1} max={99} label="سقف کلی تعداد هر محصول برای مشتری" value={String(settings.item_quantity_limit ?? 5)} onChange={e => setSettings(s => ({ ...s, item_quantity_limit: Number(e.target.value) }))} />
           <Input type="number" min={0} max={3600} label={locale === "fa" ? "فاصله مجاز فراخوان گارسون (ثانیه)" : "Waiter call cooldown (seconds)"} value={String(settings.call_cooldown_sec ?? 60)} onChange={e => setSettings(s => ({ ...s, call_cooldown_sec: Number(e.target.value) }))} />
           <p className="c24-muted">{locale === "fa" ? "واحد قیمت: تومان · منطقه زمانی: تهران. مدیریت حساب گارسون از کاربران وردپرس با نقش Waiter انجام می‌شود." : "Currency: Toman · Time zone: Tehran. Create waiter accounts from WordPress Users using the Waiter role."}</p>
           <Button loading={busy} onClick={() => void saveSettings()}>
@@ -766,7 +784,7 @@ img{width:280px;height:280px}
           orderDetail ? <>
           {can("c24_update_orders") && nextOrderStatus && <Button loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}>{stateLabel(locale, nextOrderStatus)}</Button>}
           {can("c24_update_orders") && ["submitted", "accepted", "preparing"].includes(orderDetail.status) && <Button variant="danger" loading={busy} onClick={() => void changeOrderStatus("cancelled")}>{locale === "fa" ? "لغو سفارش" : "Cancel order"}</Button>}
-          {can("c24_settle_orders") && orderDetail.status === "served" && orderDetail.payment_status === "unpaid" ? (
+          {can("c24_settle_orders") && orderDetail.status !== "cancelled" && orderDetail.payment_status === "unpaid" ? (
             <Button
               onClick={() => {
                 setSettleMethod("cash");
@@ -792,19 +810,7 @@ img{width:280px;height:280px}
                 {locale === "fa" ? "یادداشت:" : "Note:"} {orderDetail.note}
               </p>
             ) : null}
-            <ul className="c24-cart-list">
-              {(orderDetail.items ?? []).map((it, idx) => (
-                <li key={`${it.name_fa}-${idx}`} className="c24-cart-row">
-                  <div>
-                    <strong>{locale === "fa" ? it.name_fa : it.name_en || it.name_fa}</strong>
-                    <p className="c24-muted">
-                      ×{it.quantity} · {formatPriceToman(locale, it.line_total_toman)}
-                    </p>
-                    {it.note ? <p>{it.note}</p> : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <OrderItems items={orderDetail.items ?? []} />
             <h3 className="c24-section-title">{locale === "fa" ? "جدول زمانی" : "Timeline"}</h3>
             <ul className="c24-cart-list">
               {(orderDetail.events ?? []).map((ev) => (

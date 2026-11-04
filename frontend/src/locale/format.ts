@@ -11,17 +11,8 @@ export function formatPriceToman(locale: Locale, amount: number): string {
 }
 
 export function formatDateTime(locale: Locale, date: Date): string {
-  if (locale === "fa") {
-    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-      timeZone: "Asia/Tehran",
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(date);
-  }
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tehran",
-      dateStyle: "medium",
-    timeStyle: "short",
+  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-ca-persian" : "en-US-u-ca-persian", {
+    timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short",
   }).format(date);
 }
 

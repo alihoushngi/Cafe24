@@ -63,6 +63,7 @@ final class Rest_Settings {
 				'timezone'      => (string) $all['timezone'],
 				'currency'      => 'TOMAN',
 				'call_cooldown_sec' => (int) $all['call_cooldown_sec'],
+				'item_quantity_limit' => (int) $all['item_quantity_limit'],
 			)
 		);
 	}
@@ -80,7 +81,9 @@ final class Rest_Settings {
 		}
 		if ( array_key_exists( 'open', $body ) && ! is_bool( $body['open'] ) ) { return Http::error( 'validation_error', 'Open must be boolean.', 400, array( 'fields'=>array('open') ) ); }
 		if ( array_key_exists( 'call_cooldown_sec', $body ) && ( ! is_int( $body['call_cooldown_sec'] ) || $body['call_cooldown_sec'] < 0 || $body['call_cooldown_sec'] > 3600 ) ) { return Http::error( 'validation_error', 'Cooldown must be an integer from 0 to 3600.', 400, array( 'fields'=>array('call_cooldown_sec') ) ); }
+		if ( array_key_exists( 'item_quantity_limit', $body ) && ( ! is_int( $body['item_quantity_limit'] ) || $body['item_quantity_limit'] < 1 || $body['item_quantity_limit'] > 99 ) ) { return Http::error( 'validation_error', 'سقف تعداد باید عدد صحیح بین ۱ تا ۹۹ باشد.', 400 ); }
 		$all = Settings::all();
+		if ( isset( $body['item_quantity_limit'] ) ) { $all['item_quantity_limit'] = $body['item_quantity_limit']; }
 		if ( array_key_exists( 'brand_name_fa', $body ) ) {
 			$all['brand_name_fa'] = sanitize_text_field( (string) $body['brand_name_fa'] );
 		}
@@ -97,6 +100,7 @@ final class Rest_Settings {
 			}
 		}
 		update_option( Settings::OPTION, $all, true );
+		if ( array_key_exists( 'item_quantity_limit', $body ) ) { \Cafe24\Catalog\Revision::bump(); }
 		return self::get( $request );
 	}
 }

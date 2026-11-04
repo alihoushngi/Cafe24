@@ -4,6 +4,7 @@ import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman, stateLabel } from "@/locale/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
+import { Dialog } from "@/ui/Dialog";
 import { Input } from "@/ui/Input";
 import { useToast } from "@/ui/Toast";
 import { staffMutate, type ApiError } from "@/api/client";
@@ -24,6 +25,7 @@ type ProductForm = {
   description_fa: string;
   description_en: string;
   price_toman: string;
+  quantity_limit: string;
   sort_order: number;
   available: boolean;
   status: "draft" | "publish";
@@ -40,6 +42,7 @@ const emptyProduct = (): ProductForm => ({
   description_fa: "",
   description_en: "",
   price_toman: "0",
+  quantity_limit: "",
   sort_order: 0,
   available: true,
   status: "draft",
@@ -64,6 +67,7 @@ declare global {
 export function CatalogPanel({ products, categories, busy, setBusy, onReload }: Props) {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
+  const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ProductForm>(emptyProduct);
   const [catForm, setCatForm] = useState({
     id: null as number | null,
@@ -115,6 +119,9 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         multiple,
         library: { type: "image" },
       });
+      const restoreEditor = editorOpen;
+      setEditorOpen(false);
+      frame.on("close", () => { if (restoreEditor) setEditorOpen(true); });
       frame.on("select", () => {
         const selection = frame.state().get("selection");
         const images = selection.toArray();
@@ -132,7 +139,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
 
   function editProduct(p: AdminProduct) {
     setMediaUrls(previous => ({ ...previous, ...(p.image_id && p.image ? { [p.image_id]: p.image.url } : {}), ...Object.fromEntries(p.gallery_ids.map((id, i) => [id, p.gallery[i]?.url || ""])) }));
-    document.getElementById("c24-product-editor")?.scrollIntoView({ block: "start", behavior: "instant" });
+    setEditorOpen(true);
     setForm({
       id: p.id,
       name_fa: p.name_fa,
@@ -140,6 +147,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       description_fa: p.description_fa ?? "",
       description_en: p.description_en ?? "",
       price_toman: String(p.price_toman),
+      quantity_limit: p.quantity_limit_override ? String(p.quantity_limit_override) : "",
       sort_order: p.sort_order,
       available: p.available,
       status: p.status === "publish" ? "publish" : "draft",
@@ -160,6 +168,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       description_fa: form.description_fa || null,
       description_en: form.description_en.trim() === "" ? null : form.description_en,
       price_toman: Number(form.price_toman),
+      quantity_limit: form.quantity_limit === "" ? null : Number(form.quantity_limit),
       sort_order: form.sort_order,
       available: form.available,
       status: form.status,
@@ -174,7 +183,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       } else {
         await staffMutate("admin/products", "POST", body);
       }
-      setForm(emptyProduct());
+      setForm(emptyProduct()); setEditorOpen(false);
       pushToast(locale === "fa" ? "محصول ذخیره شد" : "Product saved", "success");
       await onReload();
     } catch (e) {
@@ -263,7 +272,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         <Button disabled={!importFile || busy} loading={busy} onClick={() => void importMenu()}>{locale === "fa" ? "شروع درون‌ریزی منو" : "Start menu import"}</Button>
         <p role="status" aria-live="polite">{importStatus}</p>
       </details>
-      <div className="c24-editor-grid"><h2 id="c24-product-editor" className="c24-section-title">
+      <Button onClick={() => { setForm(emptyProduct()); setEditorOpen(true); }}>افزودن محصول جدید</Button>
+      <Dialog open={editorOpen} variant="sheet" title={form.id ? "ویرایش محصول" : "محصول جدید"} closeLabel={t("close")} onClose={() => setEditorOpen(false)}><div className="c24-editor-grid"><h2 id="c24-product-editor" className="c24-section-title">
         {form.id
           ? locale === "fa"
             ? `ویرایش محصول #${form.id}`
@@ -297,6 +307,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         value={form.price_toman}
         onChange={(e) => setForm((f) => ({ ...f, price_toman: e.target.value }))}
       />
+      <Input type="number" min={1} max={99} label="سقف تعداد مشتری (خالی: سقف کلی)" value={form.quantity_limit} onChange={e => setForm(f => ({ ...f, quantity_limit: e.target.value }))} />
       <Input type="number" label={locale === "fa" ? "ترتیب نمایش محصول" : "Product sort order"} value={form.sort_order} onChange={e => setForm(f => ({ ...f, sort_order: Number(e.target.value) }))} />
       <label className="c24-field">
         <span className="c24-field__label">{locale === "fa" ? "وضعیت" : "Status"}</span>
@@ -406,7 +417,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         </Button>
       </div>
 
-      </div><h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
+      </div></Dialog><h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
       <div className="c24-row"><Input label={locale === "fa" ? "جست‌وجوی محصولات" : "Search products"} value={search} onChange={e => setSearch(e.target.value)} /><label className="c24-field"><span>{locale === "fa" ? "وضعیت محصول" : "Product status"}</span><select className="c24-input" value={status} onChange={e => setStatus(e.target.value)}><option value="">{locale === "fa" ? "همه" : "All"}</option>{["draft", "publish", "trash"].map(v => <option value={v} key={v}>{stateLabel(locale, v)}</option>)}</select></label></div>
       {products.length === 0 ? (
         <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
@@ -414,19 +425,20 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         <table className="c24-table">
           <thead>
             <tr>
-              <th>{locale === "fa" ? "نام" : "Name"}</th>
+              <th>تصویر</th><th>{locale === "fa" ? "نام" : "Name"}</th>
               <th>{locale === "fa" ? "قیمت" : "Price"}</th>
-              <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
+              <th>{locale === "fa" ? "وضعیت" : "Status"}</th><th>موجودی</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {products.filter(p => (!status || p.status === status) && `${p.name_fa} ${p.name_en || ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((p) => (
               <tr key={p.id}>
-                <td><div className="c24-row">{p.image && <img src={p.image.url} alt="" width={48} height={48} loading="lazy" style={{ objectFit: "contain" }} />}{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</div></td>
+                <td>{p.image && <img src={p.image.url} alt="" width={48} height={48} loading="lazy" style={{ objectFit: "contain" }} />}</td><td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
                 <td>{formatPriceToman(locale, p.price_toman)}</td>
                 <td>
-                  {stateLabel(locale, p.status)} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
+                  {stateLabel(locale, p.status)}
+                </td><td>{p.available ? t("badgeAvailable") : t("badgeUnavailable")}
                 </td>
                 <td className="c24-row">
                   <Button variant="ghost" onClick={() => editProduct(p)}>

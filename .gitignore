@@ -49,3 +49,8 @@ test-results/
 dist/
 *.sql
 *.sql.gz
+
+# Android release output and private signing material
+*.apk
+*.jks
+*.keystore

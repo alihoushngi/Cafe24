@@ -105,6 +105,7 @@ final class Dto {
 			'description_en'       => Plain_Text::api_optional_string( $desc_en ),
 			'price_toman'          => ( '' === $price_raw || false === $price_raw ) ? null : (int) $price_raw,
 			'available'            => (string) $available !== '0',
+			'quantity_limit'       => self::quantity_limit( $id ),
 			'categories'           => $term_ids,
 			'primary_category_id'  => $primary > 0 ? $primary : null,
 			'image'                => $image,
@@ -113,6 +114,7 @@ final class Dto {
 		);
 
 		if ( ! $public ) {
+			$dto['quantity_limit_override'] = (int) get_post_meta( $id, Meta::QUANTITY_LIMIT, true ) ?: null;
 			$dto['status']              = (string) $post->post_status;
 			$dto['image_id']            = $thumb > 0 ? $thumb : null;
 			$dto['gallery_ids']         = $gallery;
@@ -128,6 +130,10 @@ final class Dto {
 	/**
 	 * @return list<int>
 	 */
+	public static function quantity_limit( int $id ): int {
+		return max( 1, min( 99, (int) get_post_meta( $id, Meta::QUANTITY_LIMIT, true ) ?: (int) \Cafe24\Settings::all()['item_quantity_limit'] ) );
+	}
+
 	public static function gallery_ids( int $post_id ): array {
 		$raw = get_post_meta( $post_id, Meta::GALLERY_IDS, true );
 		if ( is_string( $raw ) && '' !== $raw ) {

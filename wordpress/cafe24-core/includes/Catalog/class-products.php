@@ -28,6 +28,7 @@ final class Products {
 		'description_en',
 		'price_toman',
 		'available',
+		'quantity_limit',
 		'sort_order',
 		'categories',
 		'primary_category_id',
@@ -388,6 +389,9 @@ final class Products {
 			return Http::error( 'validation_error', __( 'price_toman is required to publish.', 'cafe24' ), 400, array( 'fields' => array( 'price_toman' ) ) );
 		}
 
+		$limit = $input['quantity_limit'] ?? null;
+		if ( null !== $limit && ( ! is_int( $limit ) || $limit < 1 || $limit > 99 ) ) { return Http::error( 'validation_error', 'سقف محصول باید بین ۱ تا ۹۹ یا خالی باشد.', 400, array( 'fields' => array( 'quantity_limit' ) ) ); }
+
 		$available = true;
 		if ( array_key_exists( 'available', $input ) ) {
 			$available = (bool) $input['available'];
@@ -488,6 +492,7 @@ final class Products {
 			'description_en'      => $desc_en,
 			'price_toman'         => $price,
 			'available'           => $available,
+			'quantity_limit'      => $limit,
 			'sort_order'          => $sort,
 			'categories'          => $categories,
 			'primary_category_id' => $primary,
@@ -525,6 +530,7 @@ final class Products {
 			'description_fa'      => (string) get_post_meta( $id, Meta::DESCRIPTION_FA, true ),
 			'description_en'      => (string) get_post_meta( $id, Meta::DESCRIPTION_EN, true ),
 			'price_toman'         => ( '' === $price_raw || false === $price_raw ) ? null : (int) $price_raw,
+			'quantity_limit'      => (int) get_post_meta( $id, Meta::QUANTITY_LIMIT, true ) ?: null,
 			'available'           => (string) get_post_meta( $id, Meta::AVAILABLE, true ) !== '0',
 			'sort_order'          => (int) get_post_meta( $id, Meta::SORT_ORDER, true ),
 			'categories'          => array_map( 'intval', wp_get_post_terms( $id, Post_Types::CATEGORY, array( 'fields' => 'ids' ) ) ?: array() ),
@@ -549,6 +555,7 @@ final class Products {
 		} else {
 			update_post_meta( $post_id, Meta::PRICE_TOMAN, (string) (int) $parsed['price_toman'] );
 		}
+		if ( null === ( $parsed['quantity_limit'] ?? null ) ) { delete_post_meta( $post_id, Meta::QUANTITY_LIMIT ); } else { update_post_meta( $post_id, Meta::QUANTITY_LIMIT, $parsed['quantity_limit'] ); }
 		update_post_meta( $post_id, Meta::AVAILABLE, $parsed['available'] ? '1' : '0' );
 		update_post_meta( $post_id, Meta::SORT_ORDER, (string) (int) $parsed['sort_order'] );
 		if ( null === $parsed['primary_category_id'] ) {
@@ -600,6 +607,7 @@ final class Products {
 				'description_en'      => (string) $snapshot['description_en'],
 				'price_toman'         => $snapshot['price_toman'],
 				'available'           => (bool) $snapshot['available'],
+				'quantity_limit'      => $snapshot['quantity_limit'],
 				'sort_order'          => (int) $snapshot['sort_order'],
 				'categories'          => array_map( 'intval', (array) $snapshot['categories'] ),
 				'primary_category_id' => $snapshot['primary_category_id'],

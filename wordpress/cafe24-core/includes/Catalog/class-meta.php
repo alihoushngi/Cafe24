@@ -19,6 +19,7 @@ final class Meta {
 	public const DESCRIPTION_FA       = '_c24_description_fa';
 	public const DESCRIPTION_EN       = '_c24_description_en';
 	public const PRICE_TOMAN          = '_c24_price_toman';
+	public const QUANTITY_LIMIT = '_c24_quantity_limit';
 	public const AVAILABLE            = '_c24_available';
 	public const SORT_ORDER           = '_c24_sort_order';
 	public const PRIMARY_CATEGORY_ID  = '_c24_primary_category_id';

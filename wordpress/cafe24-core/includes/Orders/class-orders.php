@@ -99,7 +99,7 @@ final class Orders {
 			return Http::error( 'table_inactive', __( 'Table is inactive.', 'cafe24' ), 403 );
 		}
 
-		$priced = self::authorize_items( $canonical['items'] );
+		$priced = self::authorize_items( $canonical['items'], null === $actor_id );
 		if ( is_wp_error( $priced ) ) {
 			return $priced;
 		}
@@ -265,15 +265,19 @@ final class Orders {
 	 * @param list<array<string, mixed>> $items Items.
 	 * @return array{lines:list<array<string,mixed>>,total:int}|\WP_Error
 	 */
-	public static function authorize_items( array $items ) {
+	public static function authorize_items( array $items, bool $customer_limits = false ) {
 		$lines   = array();
 		$total   = 0;
 		$changes = array();
+		$quantities = array();
 		foreach ( $items as $item ) {
 			$post = get_post( (int) $item['product_id'] );
 			if ( ! $post || Post_Types::PRODUCT !== $post->post_type || 'publish' !== $post->post_status ) {
 				return Http::error( 'product_unavailable', __( 'Product unavailable.', 'cafe24' ), 409, array( 'changes' => array( array( 'product_id' => $item['product_id'], 'reason' => 'missing' ) ) ) );
 			}
+			$pid = (int) $post->ID;
+			$quantities[$pid] = ( $quantities[$pid] ?? 0 ) + (int) $item['quantity'];
+			if ( $customer_limits && $quantities[$pid] > \Cafe24\Catalog\Dto::quantity_limit( $pid ) ) { return Http::error( 'quantity_limit', 'تعداد این محصول از سقف مجاز بیشتر است.', 409, array( 'product_id' => $pid, 'limit' => \Cafe24\Catalog\Dto::quantity_limit( $pid ) ) ); }
 			$available = (string) get_post_meta( $post->ID, Meta::AVAILABLE, true ) !== '0';
 			if ( ! $available ) {
 				return Http::error( 'product_unavailable', __( 'Product unavailable.', 'cafe24' ), 409, array( 'changes' => array( array( 'product_id' => (int) $post->ID, 'reason' => 'unavailable' ) ) ) );
@@ -343,6 +347,7 @@ final class Orders {
 				$out_items[] = array(
 					'id'               => (int) $it['id'],
 					'product_id'       => null !== $it['product_id'] ? (int) $it['product_id'] : null,
+					'image_url'        => wp_get_attachment_image_url( get_post_thumbnail_id( (int) $it['product_id'] ), 'medium' ) ?: null,
 					'name_fa'          => (string) $it['name_fa_snapshot'],
 					'name_en'          => '' === (string) $it['name_en_snapshot'] ? null : (string) $it['name_en_snapshot'],
 					'unit_price_toman' => (int) $it['unit_price_toman'],
@@ -623,7 +628,7 @@ final class Orders {
 			$current = self::get_dto( $order_id );
 			return Http::error( 'version_conflict', __( 'Order version conflict.', 'cafe24' ), 409, array( 'current' => is_wp_error( $current ) ? null : $current ) );
 		}
-		if ( Order_Status::SERVED !== $row['status'] || 'unpaid' !== $row['payment_status'] ) {
+		if ( Order_Status::CANCELLED === $row['status'] || 'unpaid' !== $row['payment_status'] ) {
 			$wpdb->query( 'ROLLBACK' );
 			return Http::error( 'invalid_transition', __( 'Order cannot be settled in current state.', 'cafe24' ), 409 );
 		}
@@ -671,9 +676,62 @@ final class Orders {
 		return is_wp_error( $dto ) ? $dto : array( 'order' => $dto, 'settlement_replay' => false );
 	}
 
-	/**
-	 * Opaque public code.
-	 */
+	/** Explicit account allowlist in addition to the normal staff permission. */
+	public static function can_delete(): bool {
+		return current_user_can( \Cafe24\Capabilities::VIEW_ORDERS ) && in_array( wp_get_current_user()->user_login, array( 'mohammadnikkar', 'blumy' ), true );
+	}
+
+	/** Remove business rows atomically; append-only audit survives deletion. */
+	public static function delete_order( int $id, int $version ) {
+		$auth = Staff_Auth::authorize( \Cafe24\Capabilities::VIEW_ORDERS );
+		if ( is_wp_error( $auth ) ) { return $auth; }
+		if ( ! self::can_delete() ) { return Http::error( 'forbidden', 'اجازه حذف سفارش ندارید.', 403 ); }
+		global $wpdb;
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}c24_orders WHERE id=%d FOR UPDATE", $id ), ARRAY_A );
+			if ( ! $row ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'not_found', 'سفارش پیدا نشد.', 404 ); }
+			if ( (int) $row['version'] !== $version ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'version_conflict', 'سفارش تغییر کرده؛ دوباره بررسی کنید.', 409 ); }
+			Events::append_or_throw( $id, null, Staff_Auth::actor_id(), 'order_deleted', $row['status'], null, array( 'public_code' => $row['public_code'], 'total_toman' => (int) $row['total_toman'], 'payment_status' => $row['payment_status'] ) );
+			foreach ( array( 'c24_settlements', 'c24_order_items' ) as $table ) {
+				if ( false === $wpdb->delete( $wpdb->prefix . $table, array( 'order_id' => $id ), array( '%d' ) ) ) { throw new \RuntimeException( 'delete_items' ); }
+			}
+			if ( 1 !== $wpdb->delete( $wpdb->prefix . 'c24_orders', array( 'id' => $id ), array( '%d' ) ) ) { throw new \RuntimeException( 'delete_order' ); }
+			$wpdb->query( 'COMMIT' );
+			return array( 'deleted' => true );
+		} catch ( \Throwable $e ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'temporarily_unavailable', 'حذف انجام نشد؛ دوباره تلاش کنید.', 503 ); }
+	}
+
+	/** Owner-only replacement; row lock serializes edits against preparation/settlement. */
+	public static function edit_from_guest( string $code, array $body ) {
+		$session = Guest_Session::authorize_mutation();
+		if ( is_wp_error( $session ) ) { return $session; }
+		$canonical = self::canonicalize_request( $body );
+		if ( is_wp_error( $canonical ) ) { return $canonical; }
+		$version = Validation::positive_int_id( $body['version'] ?? null );
+		if ( is_wp_error( $version ) ) { return $version; }
+		global $wpdb;
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}c24_orders WHERE public_code=%s AND session_id=%d FOR UPDATE", $code, (int) $session['id'] ), ARRAY_A );
+			if ( ! $row ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'not_found', 'سفارش پیدا نشد.', 404 ); }
+			if ( ! in_array( $row['status'], array( 'submitted', 'accepted' ), true ) || 'unpaid' !== $row['payment_status'] ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'invalid_transition', 'آماده‌سازی شروع شده؛ ویرایش ممکن نیست.', 409 ); }
+			if ( (int) $row['version'] !== $version ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'version_conflict', 'سفارش تغییر کرده؛ دوباره دریافت کنید.', 409 ); }
+			$priced = self::authorize_items( $canonical['items'], true );
+			if ( is_wp_error( $priced ) ) { $wpdb->query( 'ROLLBACK' ); return $priced; }
+			$id = (int) $row['id'];
+			if ( false === $wpdb->delete( $wpdb->prefix . 'c24_order_items', array( 'order_id' => $id ), array( '%d' ) ) ) { throw new \RuntimeException( 'replace_items' ); }
+			foreach ( $priced['lines'] as $line ) {
+				if ( false === $wpdb->insert( $wpdb->prefix . 'c24_order_items', array( 'order_id' => $id, 'product_id' => $line['product_id'], 'name_fa_snapshot' => $line['name_fa'], 'name_en_snapshot' => $line['name_en'], 'unit_price_toman' => $line['unit_price_toman'], 'quantity' => $line['quantity'], 'line_total_toman' => $line['line_total_toman'], 'note' => $line['note'] ) ) ) { throw new \RuntimeException( 'replace_item' ); }
+			}
+			if ( false === $wpdb->update( $wpdb->prefix . 'c24_orders', array( 'total_toman' => $priced['total'], 'note' => $canonical['note'], 'version' => $version + 1, 'updated_at' => DateTime::utc_now_mysql() ), array( 'id' => $id, 'version' => $version ) ) ) { throw new \RuntimeException( 'edit_order' ); }
+			Events::append_or_throw( $id, null, null, 'order_edited', $row['status'], $row['status'], array( 'previous_total_toman' => (int) $row['total_toman'], 'total_toman' => $priced['total'] ) );
+			$wpdb->query( 'COMMIT' );
+			return self::get_dto( $id );
+		} catch ( \Throwable $e ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'temporarily_unavailable', 'ویرایش ذخیره نشد؛ دوباره سفارش را دریافت کنید.', 503 ); }
+	}
+
+	/** Opaque public code. */
 	public static function generate_public_code(): string {
 		return strtoupper( bin2hex( random_bytes( 5 ) ) );
 	}

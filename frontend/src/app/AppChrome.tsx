@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { InstallButton } from "@/pwa/InstallButton";
 import { useLocale } from "@/locale/LocaleContext";
 import { onlineBannerText } from "@/pwa/register";
 import "./AppChrome.css";
@@ -45,7 +46,7 @@ export function AppChrome({ title, subtitle, children, compact = false }: Props)
           <div><h1 className="c24-app__brand">{title}</h1>
           {subtitle ? <p className="c24-muted">{subtitle}</p> : null}</div>
         </div>
-        <span className="c24-header-caption">یک مکث خوش‌طعم</span>
+        <InstallButton />
       </header>
       <main id="c24-main-content" tabIndex={-1} className="c24-app__main c24-stack">{children}</main>
     </div>

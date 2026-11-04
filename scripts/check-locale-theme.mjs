@@ -24,9 +24,9 @@ assert.deepEqual(reduced.map(l => [l.quantity,l.note]), [[1,"بدون شکر"]])
 assert.equal(JSON.stringify(original), snapshot);
 assert.equal(cartTotal(reduced),110000);
 assert.deepEqual(setProductQuantity(original,product,0),[]);
-assert.equal(setProductQuantity(original,product,999).reduce((n,l)=>n+l.quantity,0),99);
+assert.equal(setProductQuantity(original,product,999).reduce((n,l)=>n+l.quantity,0),5);
 const large = addLine(addLine([],product,99,"اول"),product,51,"دوم");
-assert.equal(setProductQuantity(large,product,149).reduce((n,l)=>n+l.quantity,0),149);
+assert.equal(setProductQuantity(large,product,149).reduce((n,l)=>n+l.quantity,0),5);
 assert.equal(setProductQuantity(original,product,NaN),original);
 assert.equal(setProductQuantity([], {...product,available:false},1).length,0);
 assert.equal(setProductQuantity([],product,1)[0].quantity,1);

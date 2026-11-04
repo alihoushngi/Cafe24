@@ -26,6 +26,7 @@ export type PublicProduct = {
   description_en: string | null;
   price_toman: number;
   available: boolean;
+  quantity_limit?: number;
   /** Active-path category ids only. */
   categories: number[];
   /**
@@ -39,6 +40,7 @@ export type PublicProduct = {
 };
 
 export type AdminProduct = PublicProduct & {
+  quantity_limit_override?: number | null;
   status: 'draft' | 'publish' | 'trash';
   image_id: number | null;
   gallery_ids: number[];

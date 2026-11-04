@@ -32,6 +32,7 @@ final class Settings {
 			'supported_locales'   => array( 'fa', 'en' ),
 			'catalog_revision'    => 1,
 			'call_cooldown_sec'   => 60,
+			'item_quantity_limit' => 5,
 		);
 	}
 

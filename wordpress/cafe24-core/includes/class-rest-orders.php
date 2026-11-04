@@ -71,6 +71,9 @@ final class Rest_Orders {
 			)
 		);
 
+		register_rest_route( 'cafe24/v1', '/orders/(?P<code>[A-Za-z0-9]+)/items', array( 'methods' => 'PATCH', 'permission_callback' => '__return_true', 'callback' => static function ( WP_REST_Request $r ) { $dto = Orders::edit_from_guest( (string) $r['code'], (array) $r->get_json_params() ); return is_wp_error( $dto ) ? $dto : Http::success( $dto ); } ) );
+		register_rest_route( 'cafe24/v1', '/admin/orders/(?P<id>\d+)/delete', array( 'methods' => 'POST', 'permission_callback' => Staff_Auth::require_cap( Capabilities::VIEW_ORDERS ), 'callback' => static function ( WP_REST_Request $r ) { $body = (array) $r->get_json_params(); $version = Validation::positive_int_id( $body['version'] ?? null ); if ( is_wp_error( $version ) ) { return $version; } $dto = Orders::delete_order( (int) $r['id'], $version ); return is_wp_error( $dto ) ? $dto : Http::success( $dto ); } ) );
+
 		$view = Staff_Auth::require_cap( Capabilities::VIEW_ORDERS );
 		$upd  = Staff_Auth::require_cap( Capabilities::UPDATE_ORDERS );
 		$settle = Staff_Auth::require_cap( Capabilities::SETTLE_ORDERS );

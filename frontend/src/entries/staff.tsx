@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AppProviders } from "@/app/AppProviders";
-import { StaffApp } from "@/staff/StaffApp";
+import { AdminApp } from "@/admin/AdminApp";
 import "@/styles/base.css";
 import "@/styles/panels.css";
 
@@ -14,7 +14,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <AppProviders>
-      <StaffApp />
+      <AdminApp />
     </AppProviders>
   </StrictMode>,
 );

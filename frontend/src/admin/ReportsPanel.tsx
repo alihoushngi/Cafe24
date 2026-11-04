@@ -1,3 +1,4 @@
+import { PersianDateInput } from "@/ui/PersianDateInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatNumber, formatPriceToman, utcToTehranInput, tehranInputToUtc } from "@/locale/format";
@@ -133,17 +134,17 @@ export function ReportsPanel({ tables }: Props) {
           : "Range uses Tehran midnight (from inclusive, to exclusive). Sales from settlements only; popularity from served orders."}
       </p>
       <div className="c24-row">
-        <Input
-          label={locale === "fa" ? "از (میلادی، تهران)" : "From (Gregorian, Tehran)"}
-          type="datetime-local"
+        <PersianDateInput
+          label={locale === "fa" ? "از (شمسی، تهران)" : "From (Persian, Tehran)"}
+
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(value) => setFrom(value)}
         />
-        <Input
-          label={locale === "fa" ? "تا (میلادی، تهران)" : "To (Gregorian, Tehran)"}
-          type="datetime-local"
+        <PersianDateInput
+          label={locale === "fa" ? "تا (شمسی، تهران)" : "To (Persian, Tehran)"}
+
           value={to}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(value) => setTo(value)}
         />
         {window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? <label className="c24-field">
           <span className="c24-field__label">{locale === "fa" ? "میز" : "Table"}</span>
@@ -272,9 +273,9 @@ export function ReportsPanel({ tables }: Props) {
                 aria-label={locale === "fa" ? "نمودار ساعتی" : "Hourly chart"}
               >
                 {hourly.map((row) => (
-                  <div key={`${row.day}-${row.hour}`} className="c24-hourly-row">
+                  <div key={`${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(`${row.day}T12:00:00+03:30`))}-${row.hour}`} className="c24-hourly-row">
                     <span className="c24-muted" style={{ minWidth: "7rem" }}>
-                      {row.day} {formatNumber(locale, row.hour)}:00
+                      {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(`${row.day}T12:00:00+03:30`))} {formatNumber(locale, row.hour)}:00
                     </span>
                     <div
                       style={{
@@ -300,8 +301,8 @@ export function ReportsPanel({ tables }: Props) {
                 </thead>
                 <tbody>
                   {hourly.map((row) => (
-                    <tr key={`t-${row.day}-${row.hour}`}>
-                      <td>{row.day}</td>
+                    <tr key={`t-${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(`${row.day}T12:00:00+03:30`))}-${row.hour}`}>
+                      <td>{new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(`${row.day}T12:00:00+03:30`))}</td>
                       <td>{formatNumber(locale, row.hour)}</td>
                       <td>{formatNumber(locale, row.count)}</td>
                     </tr>

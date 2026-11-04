@@ -9,6 +9,7 @@ export type CartLine = {
   note: string;
   available: boolean;
   imageUrl?: string | undefined;
+  quantityLimit?: number;
   /** Server-reported price conflict awaiting confirm */
   priceConflict?: { expected: number; current: number } | null;
   unavailableReason?: "missing" | "unavailable" | null;
@@ -96,6 +97,7 @@ function lineFromProduct(
     note: note.trim(),
     available: product.available,
     imageUrl: product.image?.url,
+    quantityLimit: product.quantity_limit ?? 5,
     priceConflict: null,
     unavailableReason: null,
   };
@@ -114,7 +116,10 @@ export function setLineQuantity(
     if (idx < 0) return lines;
     return lines.filter((_, i) => i !== idx);
   }
-  const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(quantity)));
+  if (!Number.isFinite(quantity)) return lines;
+  const other = lines.filter((l, i) => i !== idx && l.productId === productId).reduce((n, l) => n + l.quantity, 0);
+  const qty = Math.min(Math.max(0, (lines[idx]?.quantityLimit ?? 5) - other), Math.max(1, Math.floor(quantity)));
+  if (!qty) return lines;
   if (idx < 0) return lines;
   const current = lines[idx];
   if (!current) return lines;
@@ -127,7 +132,7 @@ export function setLineQuantity(
 export function setProductQuantity(lines: CartLine[], product: PublicProduct, quantity: number): CartLine[] {
   if (!Number.isFinite(quantity)) return lines;
   const current = lines.filter(l => l.productId === product.id).reduce((sum, l) => sum + l.quantity, 0);
-  const target = Math.max(0, Math.min(Math.max(MAX_QTY, current), Math.trunc(quantity)));
+  const target = Math.max(0, Math.min((product.quantity_limit ?? 5), Math.trunc(quantity)));
   if (target >= current) return addLine(lines, product, target - current, "");
   let remove = current - target;
   return [...lines].reverse().map(l => {
@@ -145,7 +150,9 @@ export function addLine(
   quantityDelta: number,
   note: string,
 ): CartLine[] {
-  const delta = Math.floor(quantityDelta);
+  const currentTotal = lines.filter(l => l.productId === product.id).reduce((n, l) => n + l.quantity, 0);
+  const delta = Math.min(Math.floor(quantityDelta), (product.quantity_limit ?? 5) - currentTotal);
+  if (!Number.isFinite(delta)) return lines;
   if (delta <= 0 || !product.available) return lines;
   const noteKey = note.trim();
   const idx = lines.findIndex((l) => l.productId === product.id && l.note === noteKey);
@@ -163,6 +170,7 @@ export function addLine(
       note: current.note,
       available: product.available,
     imageUrl: product.image?.url,
+    quantityLimit: product.quantity_limit ?? 5,
       priceConflict: null,
       unavailableReason: null,
     };
