@@ -1,20 +1,26 @@
 :root {
+  --color-price: #5837b6;
+  --color-coral: #fa9a76;
+  --color-lime: #c6e878;
+  --color-yellow: #f8d985;
+  --color-mint: #b9e1d8;
+  --color-lilac: #ded4f4;
   --font-sans: "Yekan Bakh", sans-serif;
 
-  --color-bg: #faf7f2;
+  --color-bg: #fff8f4;
   --color-surface: #ffffff;
-  --color-surface-muted: #f3ede3;
-  --color-text: #19161f;
-  --color-text-muted: #5a5463;
-  --color-border: #d9d3e2;
-  --color-border-strong: #8f8799;
-  --color-primary: #eec895;
-  --color-accent-text: #765326;
-  --color-on-primary: #211c16;
+  --color-surface-muted: #f6f5f3;
+  --color-text: #24232a;
+  --color-text-muted: #65616a;
+  --color-border: #ebe4df;
+  --color-border-strong: #8e837c;
+  --color-primary: #fa9a76;
+  --color-accent-text: #9c3d1d;
+  --color-on-primary: #442416;
   --color-success: #146c42;
   --color-danger: #a51d30;
   --color-warning: #835500;
-  --color-focus-ring: #795226;
+  --color-focus-ring: #5634b8;
   --color-overlay: rgb(25 22 31 / 0.45);
   --color-skeleton: #e4e0ea;
   --color-skeleton-shine: #f7f5fa;
@@ -59,29 +65,6 @@
 
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
-}
-
-[data-theme="dark"] {
-  --color-accent-text: #eec895;
-  --color-bg: #151412;
-  --color-surface: #211f1b;
-  --color-surface-muted: #2c2924;
-  --color-text: #f7f4fc;
-  --color-text-muted: #c4bdd0;
-  --color-border: #46404f;
-  --color-border-strong: #8b8398;
-  --color-primary: #eec895;
-  --color-on-primary: #211c16;
-  --color-success: #7bd9a6;
-  --color-danger: #ff9baa;
-  --color-warning: #eac374;
-  --color-focus-ring: #eec895;
-  --color-overlay: rgb(0 0 0 / 0.62);
-  --color-skeleton: #2e2a38;
-  --color-skeleton-shine: #3a3546;
-  --shadow-cta: 0 8px 22px rgb(238 200 149 / 0.20);
-  --shadow-sheet: 0 -10px 36px rgb(0 0 0 / 0.45);
-  --shadow-float: 0 4px 18px rgb(0 0 0 / 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

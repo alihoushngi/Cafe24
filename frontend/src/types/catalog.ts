@@ -8,6 +8,7 @@ export type CatalogImage = {
 };
 
 export type PublicCategory = {
+  image: CatalogImage | null;
   id: number;
   parent_id: number | null;
   name_fa: string;
@@ -44,6 +45,7 @@ export type AdminProduct = PublicProduct & {
 };
 
 export type AdminCategory = PublicCategory & {
+  image_id: number | null;
   active: boolean;
   path_active: boolean;
 };

@@ -55,4 +55,3 @@ dialog.c24-dialog,
   border-color:var(--color-border-strong);
 }
 #cafe24-admin-root select.c24-input { appearance:auto; background-image:none; color-scheme:light; }
-[data-theme="dark"] #cafe24-admin-root select.c24-input { color-scheme:dark; }

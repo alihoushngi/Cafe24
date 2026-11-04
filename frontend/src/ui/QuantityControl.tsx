@@ -35,7 +35,7 @@ export function QuantityControl({
         <IconMinus />
       </IconButton>
       <span className="c24-qty__value" aria-live="polite" aria-atomic="true" aria-label={`${label}: ${value}`}>
-        {value}
+        {new Intl.NumberFormat("fa-IR").format(value)}
       </span>
       <IconButton
         label={increaseLabel}

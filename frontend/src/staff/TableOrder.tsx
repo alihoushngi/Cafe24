@@ -93,14 +93,14 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     <label className="c24-field"><span className="c24-field__label">{fa ? "میز سفارش" : "Order table"}</span>
       <select className="c24-input" value={tableId} disabled={busy || !!pending} onChange={e => setTableId(e.target.value)}>
         <option value="">{fa ? "میز را انتخاب کنید" : "Choose a table"}</option>
-        {tables.map(t => <option key={t.id} value={t.id}>{fa ? "میز" : "Table"} {t.label}</option>)}
+        {tables.map(t => <option key={t.id} value={t.id}>{fa ? "میز" : "Table"} {t.label.replace(/^میز\s+/, "")}</option>)}
       </select>
     </label>
     {!loading && !tables.length && <p>{fa ? "میز فعالی وجود ندارد." : "No active tables."}</p>}
     <Input type="search" label={fa ? "جست‌وجوی منو" : "Search menu"} value={search} onChange={e => setSearch(e.target.value)} />
     {loading ? <p role="status">{fa ? "در حال دریافت منو…" : "Loading menu…"}</p> : !visible.length ? <p>{fa ? "محصولی پیدا نشد." : "No products found."}</p> :
-      <ul className="c24-cart-list">{visible.map(p => <li key={p.id} className="c24-cart-row">
-        {p.image && <img src={p.image.url} alt="" width="64" height="64" loading="lazy" style={{ objectFit: "cover", borderRadius: 12 }} />}
+      <ul className="c24-cart-list c24-staff-products" aria-label="محصولات قابل انتخاب" tabIndex={0}>{visible.map(p => <li key={p.id} className="c24-cart-row">
+        {p.image && <img src={p.image.url} alt="" width="64" height="64" loading="lazy" style={{ objectFit: "contain", borderRadius: 12 }} />}
         <div style={{ flex: 1 }}><strong>{fa ? p.name_fa : p.name_en || p.name_fa}</strong><p>{formatPriceToman(locale, p.price_toman)}</p></div>
         <Button variant="secondary" disabled={!p.available || !tableId || busy || !!pending || (lines.length >= 50 && !lines.some(l => l.product_id === p.id))} onClick={() => add(p)} aria-label={`${fa ? "افزودن" : "Add"} ${fa ? p.name_fa : p.name_en || p.name_fa}`}>{p.available ? (fa ? "افزودن" : "Add") : (fa ? "ناموجود" : "Unavailable")}</Button>
       </li>)}</ul>}

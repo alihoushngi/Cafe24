@@ -653,11 +653,6 @@ img{width:280px;height:280px}
             value={String(settings.brand_name_fa ?? "")}
             onChange={(e) => setSettings((s) => ({ ...(s ?? {}), brand_name_fa: e.target.value }))}
           />
-          <Input
-            label={locale === "fa" ? "نام انگلیسی" : "Brand EN"}
-            value={String(settings.brand_name_en ?? "")}
-            onChange={(e) => setSettings((s) => ({ ...(s ?? {}), brand_name_en: e.target.value }))}
-          />
           <label className="c24-field">
             <span className="c24-field__label">{locale === "fa" ? "کافه باز است" : "Cafe open"}</span>
             <input

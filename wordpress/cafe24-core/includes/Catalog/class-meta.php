@@ -26,6 +26,7 @@ final class Meta {
 	public const SEARCH_NORM          = '_c24_search_norm';
 	public const DEMO_SEED            = '_c24_demo_seed';
 
+	public const TERM_IMAGE_ID        = '_c24_category_image_id';
 	public const TERM_NAME_EN         = '_c24_name_en';
 	public const TERM_DESCRIPTION_FA  = '_c24_description_fa';
 	public const TERM_DESCRIPTION_EN  = '_c24_description_en';

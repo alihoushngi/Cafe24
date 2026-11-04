@@ -110,8 +110,8 @@ final class Rest_Pwa {
 			'start_url'        => $start,
 			'scope'            => $home,
 			'display'          => 'standalone',
-			'background_color' => '#faf7f2',
-			'theme_color'      => '#eec895',
+			'background_color' => '#fff8f4',
+			'theme_color'      => '#fa9a76',
 			'lang'             => 'fa',
 			'dir'              => 'rtl',
 			'icons'            => array(

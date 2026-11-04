@@ -4,13 +4,10 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
 import {
   applyThemePreference,
-  resolveInitialTheme,
-  resolveTheme,
   type ResolvedTheme,
   type ThemePreference,
 } from "./theme";
@@ -29,33 +26,11 @@ type Props = {
 };
 
 export function ThemeProvider({ children, bootstrapTheme }: Props) {
-  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
-    resolveInitialTheme(bootstrapTheme),
-  );
-  const [resolved, setResolved] = useState<ResolvedTheme>(() =>
-    resolveTheme(resolveInitialTheme(bootstrapTheme)),
-  );
-
-  const setPreference = useCallback((next: ThemePreference) => {
-    setPreferenceState(next);
-    setResolved(applyThemePreference(next));
-  }, []);
-
-  useEffect(() => {
-    setResolved(applyThemePreference(preference));
-  }, [preference]);
-
-  useEffect(() => {
-    if (preference !== "system" || !window.matchMedia) {
-      return;
-    }
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      setResolved(applyThemePreference("system"));
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [preference]);
+  void bootstrapTheme;
+  const preference: ThemePreference = "light";
+  const resolved: ResolvedTheme = "light";
+  const setPreference = useCallback(() => { applyThemePreference("light"); }, []);
+  useEffect(() => { applyThemePreference("light"); }, []);
 
   const value = useMemo(
     () => ({ preference, resolved, setPreference }),

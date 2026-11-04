@@ -30,23 +30,14 @@ export function localeFromSearch(search: string): Locale | null {
 }
 
 /**
- * Priority: valid URL lang → stored preference → default fa.
+ * Task 32: Persian only; old URLs and saved English preferences cannot override it.
  */
 export function resolveInitialLocale(options: {
   search?: string | undefined;
   bootstrapLocale?: string | undefined;
   stored?: Locale | null | undefined;
 }): Locale {
-  const fromUrl = localeFromSearch(options.search ?? "");
-  if (fromUrl) {
-    return fromUrl;
-  }
-  if (options.stored) {
-    return options.stored;
-  }
-  if (isLocale(options.bootstrapLocale)) {
-    return options.bootstrapLocale;
-  }
+  void options;
   return "fa";
 }
 

@@ -75,3 +75,11 @@ sh scripts/seed-catalog.sh --cleanup
 ```
 
 Marks `_c24_demo_seed`. No tables/QR. Idempotent; cleanup only demo-marked rows without non-seed dependents.
+
+## Task 32: category images
+
+Public category DTO adds nullable `image` with the existing media DTO shape. Admin DTO also adds nullable `image_id`. Category POST/PATCH accepts `image_id`: an existing image attachment ID, or null to clear. Omission in PATCH preserves it. External URLs/non-image/missing IDs are rejected; existing catalog capability and nonce gates apply. Stored in termmeta `_c24_category_image_id`; no custom-table migration. Effective writes invalidate catalog revision/cache.
+
+The UI uses uploaded images first, then nine bundled real-photo defaults for the supplied Cafe24 categories. New unmatched categories use the generic coffee photograph until a manager chooses an appropriate image.
+
+Runnable check: `docker compose exec -T wordpress php /scripts/check-category-images.php` (requires at least one existing local image attachment; all newly created test fixtures are cleaned).

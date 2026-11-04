@@ -62,7 +62,7 @@ const NEXT: Record<string, string | null> = {
 };
 
 function tableLabel(o: FeedOrder): string {
-  return o.table_label_snapshot || o.table_label || "—";
+  return (o.table_label_snapshot || o.table_label || "—").replace(/^میز\s+/, "");
 }
 
 export function StaffApp({ embedded = false }: { embedded?: boolean }) {
@@ -294,9 +294,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
       <li key={String(o.id)} className="c24-cart-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
         <div className="c24-row" style={{ justifyContent: "space-between" }}>
           <div>
-            <strong>{o.public_code}</strong>
+            <strong className="c24-table-identity">میز {tableLabel(o)}</strong><small className="c24-order-code">سفارش {o.public_code}</small>
             <p className="c24-muted">
-              {locale === "fa" ? "میز" : "Table"} {tableLabel(o)} · {stateLabel(locale, o.status)} · {stateLabel(locale, o.payment_status)}
+              {stateLabel(locale, o.status)} · {stateLabel(locale, o.payment_status)}
             </p>
             <p>{formatPriceToman(locale, Number(o.total_toman) || 0)}</p>
             {o.created_at ? (
@@ -368,9 +368,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
 
   const content = (
     <>
-      {!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
+      <div className="c24-staff-links">{!embedded && window.cafe24Bootstrap?.adminUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.adminUrl}>{locale === "fa" ? "همه بخش‌های کافه" : "All cafe sections"}</a>}
       {!embedded && window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج از حساب" : "Sign out"}</a>}
-      <nav className="c24-panel-nav" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
+      </div><nav className="c24-panel-nav c24-staff-toolbar" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
         {can("c24_update_orders") && can("c24_view_orders") && <Button variant={tab === "create" ? "primary" : "secondary"} onClick={() => setTab("create")}>
           {locale === "fa" ? "ثبت سفارش میز" : "New table order"}
         </Button>}
@@ -427,7 +427,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
         {can("c24_handle_calls") && <a className="c24-btn c24-btn--primary" href="#c24-live-calls">{locale === "fa" ? `فراخوان‌ها: ${calls.length}` : `Calls: ${calls.length}`}</a>}
       </div>}
       {tab === "live" && !loading ? (
-        <>
+        <div className="c24-live-grid">
           {truncated.orders || truncated.calls ? (
             <p className="c24-lab-note" role="status">
               {locale === "fa"
@@ -447,8 +447,8 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
                 {calls.map((c) => (
                   <li key={String(c.id)} className="c24-cart-row">
                     <div>
-                      <strong>
-                        {locale === "fa" ? "میز" : "Table"} {c.table_label || String(c.table_id)}
+                      <strong className="c24-table-identity">
+                        {locale === "fa" ? "میز" : "Table"} {(c.table_label || String(c.table_id)).replace(/^میز\s+/, "")}
                       </strong>
                       <p className="c24-muted">{stateLabel(locale, c.status)} · {formatDateTime(locale, new Date(c.created_at))}</p>
                     </div>
@@ -485,7 +485,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
               <ul className="c24-cart-list">{orders.map((o) => renderOrderCard(o, true))}</ul>
             )}
           </section>}
-        </>
+        </div>
       ) : null}
 
       {tab === "create" && can("c24_update_orders") && can("c24_view_orders") && <TableOrder onCreated={loadSnapshot} />}

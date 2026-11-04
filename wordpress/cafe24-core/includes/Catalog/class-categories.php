@@ -360,8 +360,12 @@ final class Categories {
 			}
 		}
 
+		$image_id = Media::parse_optional_image_id( $input['image_id'] ?? null, 'image_id' );
+		if ( is_wp_error( $image_id ) ) { return $image_id; }
+
 		return array(
 			'name_fa'         => $name_fa,
+			'image_id'        => $image_id,
 			'name_en'         => $name_en,
 			'description_fa'  => $desc_fa,
 			'description_en'  => $desc_en,
@@ -394,6 +398,7 @@ final class Categories {
 	 */
 	private static function read_raw( \WP_Term $term ): array {
 		return array(
+			'image_id'       => (int) get_term_meta( $term->term_id, Meta::TERM_IMAGE_ID, true ) ?: null,
 			'name_fa'        => (string) $term->name,
 			'name_en'        => (string) get_term_meta( $term->term_id, Meta::TERM_NAME_EN, true ),
 			'description_fa' => (string) get_term_meta( $term->term_id, Meta::TERM_DESCRIPTION_FA, true ),
@@ -410,7 +415,7 @@ final class Categories {
 	 * @return array<string, mixed>
 	 */
 	private static function merge_patch( array $current, array $patch ): array {
-		$allowed = array( 'name_fa', 'name_en', 'description_fa', 'description_en', 'parent_id', 'active', 'sort_order' );
+		$allowed = array( 'name_fa', 'name_en', 'description_fa', 'description_en', 'parent_id', 'active', 'sort_order', 'image_id' );
 		foreach ( $allowed as $key ) {
 			if ( array_key_exists( $key, $patch ) ) {
 				$current[ $key ] = $patch[ $key ];
@@ -426,6 +431,7 @@ final class Categories {
 	 */
 	private static function write_meta( int $term_id, array $parsed ) {
 		$ops = array(
+			update_term_meta( $term_id, Meta::TERM_IMAGE_ID, $parsed['image_id'] ?? '' ),
 			update_term_meta( $term_id, Meta::TERM_NAME_EN, $parsed['name_en'] ),
 			update_term_meta( $term_id, Meta::TERM_DESCRIPTION_FA, $parsed['description_fa'] ),
 			update_term_meta( $term_id, Meta::TERM_DESCRIPTION_EN, $parsed['description_en'] ),

@@ -1,43 +1,33 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "../frontend/node_modules/typescript/lib/typescript.js";
 
-function isLocale(value) {
-  return value === "fa" || value === "en";
+// Execute the actual modules, not a second implementation of their logic.
+async function moduleAt(path) {
+  const source = await readFile(new URL(path, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 }
-
-function localeFromSearch(search) {
-  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  const value = params.get("lang");
-  return isLocale(value) ? value : null;
+const locale = await moduleAt("../frontend/src/locale/resolve.ts");
+const theme = await moduleAt("../frontend/src/theme/theme.ts");
+for (const options of [{}, {search:"?lang=en",stored:"en",bootstrapLocale:"en"}]) assert.equal(locale.resolveInitialLocale(options), "fa");
+for (const preference of ["light", "dark", "system"]) {
+  assert.equal(theme.resolveTheme(preference), "light");
+  assert.equal(theme.resolveInitialTheme(preference), "light");
 }
-
-function resolveInitialLocale({ search = "", bootstrapLocale, stored = null }) {
-  const fromUrl = localeFromSearch(search);
-  if (fromUrl) return fromUrl;
-  if (stored) return stored;
-  if (isLocale(bootstrapLocale)) return bootstrapLocale;
-  return "fa";
-}
-
-function isThemePreference(value) {
-  return value === "light" || value === "dark" || value === "system";
-}
-
-function resolveTheme(preference, system = "light") {
-  return preference === "system" ? system : preference;
-}
-
-assert.equal(resolveInitialLocale({ search: "?lang=en&table=x" }), "en");
-assert.equal(resolveInitialLocale({ search: "?lang=de", stored: "en" }), "en");
-assert.equal(resolveInitialLocale({ search: "", stored: null, bootstrapLocale: "en" }), "en");
-assert.equal(resolveInitialLocale({}), "fa");
-assert.equal(resolveTheme("system", "dark"), "dark");
-assert.equal(resolveTheme("light", "dark"), "light");
-assert.equal(isThemePreference("nope"), false);
-assert.equal(isLocale("fa"), true);
-
-const faPrice = new Intl.NumberFormat("fa-IR").format(185000);
-const enPrice = new Intl.NumberFormat("en-US").format(185000);
-assert.match(`${faPrice} تومان`, /تومان$/);
-assert.match(`${enPrice} Toman`, /Toman$/);
-
-console.log("locale/theme checks passed");
+const { addLine, setProductQuantity, cartTotal } = await moduleAt("../frontend/src/menu/cartStore.ts");
+const product = { id:1, name_fa:"قهوه", name_en:null, price_toman:110000, available:true, image:null };
+const original = addLine(addLine([], product, 2, "بدون شکر"), product, 1, "");
+const snapshot = JSON.stringify(original);
+const reduced = setProductQuantity(original, product, 1);
+assert.deepEqual(reduced.map(l => [l.quantity,l.note]), [[1,"بدون شکر"]]);
+assert.equal(JSON.stringify(original), snapshot);
+assert.equal(cartTotal(reduced),110000);
+assert.deepEqual(setProductQuantity(original,product,0),[]);
+assert.equal(setProductQuantity(original,product,999).reduce((n,l)=>n+l.quantity,0),99);
+const large = addLine(addLine([],product,99,"اول"),product,51,"دوم");
+assert.equal(setProductQuantity(large,product,149).reduce((n,l)=>n+l.quantity,0),149);
+assert.equal(setProductQuantity(original,product,NaN),original);
+assert.equal(setProductQuantity([], {...product,available:false},1).length,0);
+assert.equal(setProductQuantity([],product,1)[0].quantity,1);
+console.log("PASS: actual Persian/light resolvers and product stepper (notes, immutability, zero, cap, unavailable)");

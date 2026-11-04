@@ -19,7 +19,8 @@ export function resolveThemePreference(value: string | undefined): ThemePreferen
 }
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
-  return preference === "system" ? systemTheme() : preference;
+  void preference;
+  return "light";
 }
 
 export function applyResolvedTheme(resolved: ResolvedTheme): void {
@@ -47,5 +48,6 @@ export function readStoredTheme(): ThemePreference | null {
 }
 
 export function resolveInitialTheme(bootstrapTheme?: string): ThemePreference {
-  return readStoredTheme() ?? resolveThemePreference(bootstrapTheme);
+  void bootstrapTheme;
+  return "light";
 }

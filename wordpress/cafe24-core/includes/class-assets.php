@@ -116,14 +116,11 @@ final class Assets {
 			true
 		);
 
-		$locale = determine_locale();
-		$lang   = ( is_string( $locale ) && 0 === strpos( $locale, 'en' ) ) ? 'en' : 'fa';
-
 		$bootstrap = array(
 			'restUrl'     => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
 			'nonce'       => wp_create_nonce( 'wp_rest' ),
-			'locale'      => $lang,
-			'theme'       => 'system',
+			'locale'      => 'fa',
+			'theme'       => 'light',
 			'brandNameFa' => 'کافه ۲۴',
 			'brandNameEn' => 'Cafe 24',
 			'entry'       => 'admin',

@@ -123,6 +123,21 @@ export function setLineQuantity(
   return next;
 }
 
+/** Card stepper totals all note variants; decreasing preserves remaining notes. */
+export function setProductQuantity(lines: CartLine[], product: PublicProduct, quantity: number): CartLine[] {
+  if (!Number.isFinite(quantity)) return lines;
+  const current = lines.filter(l => l.productId === product.id).reduce((sum, l) => sum + l.quantity, 0);
+  const target = Math.max(0, Math.min(Math.max(MAX_QTY, current), Math.trunc(quantity)));
+  if (target >= current) return addLine(lines, product, target - current, "");
+  let remove = current - target;
+  return [...lines].reverse().map(l => {
+    if (l.productId !== product.id || !remove) return l;
+    const delta = Math.min(remove, l.quantity);
+    remove -= delta;
+    return { ...l, quantity: l.quantity - delta };
+  }).reverse().filter(l => l.quantity > 0);
+}
+
 /** Additive Add: increments existing matching line, capped at 99. */
 export function addLine(
   lines: CartLine[],

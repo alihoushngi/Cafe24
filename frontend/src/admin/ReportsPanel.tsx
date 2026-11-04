@@ -162,13 +162,13 @@ export function ReportsPanel({ tables }: Props) {
       </div>
       <div className="c24-row">
         <Button variant="secondary" onClick={() => void downloadCsv("summary")}>
-          CSV summary
+          خروجی CSV خلاصه
         </Button>
         <Button variant="secondary" onClick={() => void downloadCsv("products")}>
-          CSV products
+          خروجی CSV محصولات
         </Button>
         <Button variant="secondary" onClick={() => void downloadCsv("hourly")}>
-          CSV hourly
+          خروجی CSV ساعتی
         </Button>
       </div>
 
@@ -182,7 +182,7 @@ export function ReportsPanel({ tables }: Props) {
       ) : null}
 
       {!loading && !error && summary ? (
-        <div className="c24-row" role="group" aria-label={locale === "fa" ? "شاخص‌ها" : "KPIs"}>
+        <div className="c24-metrics" role="group" aria-label={locale === "fa" ? "شاخص‌ها" : "KPIs"}>
           <p>
             <strong>{locale === "fa" ? "فروش تسویه" : "Settled sales"}:</strong>{" "}
             {formatPriceToman(locale, summary.settled_sales_toman)}
@@ -272,7 +272,7 @@ export function ReportsPanel({ tables }: Props) {
                 aria-label={locale === "fa" ? "نمودار ساعتی" : "Hourly chart"}
               >
                 {hourly.map((row) => (
-                  <div key={`${row.day}-${row.hour}`} className="c24-row" style={{ alignItems: "center" }}>
+                  <div key={`${row.day}-${row.hour}`} className="c24-hourly-row">
                     <span className="c24-muted" style={{ minWidth: "7rem" }}>
                       {row.day} {formatNumber(locale, row.hour)}:00
                     </span>
@@ -280,7 +280,7 @@ export function ReportsPanel({ tables }: Props) {
                       style={{
                         height: "0.75rem",
                         width: `${Math.max(4, (row.count / maxHourly) * 100)}%`,
-                        background: "var(--c24-accent, #1a5f4a)",
+                        background: "var(--color-primary)", borderRadius: "8px",
                       }}
                     />
                     <span>{formatNumber(locale, row.count)}</span>

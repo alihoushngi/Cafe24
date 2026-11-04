@@ -1,3 +1,4 @@
+import { categoryImage } from "@/menu/categoryImage";
 import { useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman, stateLabel } from "@/locale/format";
@@ -69,6 +70,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
     name_fa: "",
     name_en: "",
     parent_id: "" as string,
+    image_id: null as number | null,
     active: true,
     description_fa: "", description_en: "", sort_order: 0,
   });
@@ -207,6 +209,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         name_en: catForm.name_en.trim() === "" ? null : catForm.name_en,
         parent_id: catForm.parent_id === "" ? null : Number(catForm.parent_id),
         active: catForm.active,
+        image_id: catForm.image_id,
         description_fa: catForm.description_fa, description_en: catForm.description_en || null, sort_order: catForm.sort_order,
       };
       if (catForm.id) {
@@ -214,7 +217,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       } else {
         await staffMutate("admin/categories", "POST", body);
       }
-      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, description_fa: "", description_en: "", sort_order: 0 });
+      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, image_id: null, description_fa: "", description_en: "", sort_order: 0 });
       pushToast(locale === "fa" ? "دسته ذخیره شد" : "Category saved", "success");
       await onReload();
     } catch (e) {
@@ -260,7 +263,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         <Button disabled={!importFile || busy} loading={busy} onClick={() => void importMenu()}>{locale === "fa" ? "شروع درون‌ریزی منو" : "Start menu import"}</Button>
         <p role="status" aria-live="polite">{importStatus}</p>
       </details>
-      <h2 id="c24-product-editor" className="c24-section-title">
+      <div className="c24-editor-grid"><h2 id="c24-product-editor" className="c24-section-title">
         {form.id
           ? locale === "fa"
             ? `ویرایش محصول #${form.id}`
@@ -279,11 +282,6 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         value={form.name_fa}
         onChange={(e) => setForm((f) => ({ ...f, name_fa: e.target.value }))}
       />
-      <Input
-        label={locale === "fa" ? "نام انگلیسی" : "Name EN"}
-        value={form.name_en}
-        onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
-      />
       <label className="c24-field">
         <span className="c24-field__label">{locale === "fa" ? "توضیح فارسی" : "Description FA"}</span>
         <textarea
@@ -291,15 +289,6 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
           rows={2}
           value={form.description_fa}
           onChange={(e) => setForm((f) => ({ ...f, description_fa: e.target.value }))}
-        />
-      </label>
-      <label className="c24-field">
-        <span className="c24-field__label">{locale === "fa" ? "توضیح انگلیسی" : "Description EN"}</span>
-        <textarea
-          className="c24-textarea"
-          rows={2}
-          value={form.description_en}
-          onChange={(e) => setForm((f) => ({ ...f, description_en: e.target.value }))}
         />
       </label>
       <Input
@@ -417,7 +406,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         </Button>
       </div>
 
-      <h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
+      </div><h2 className="c24-section-title">{locale === "fa" ? "محصولات" : "Products"}</h2>
       <div className="c24-row"><Input label={locale === "fa" ? "جست‌وجوی محصولات" : "Search products"} value={search} onChange={e => setSearch(e.target.value)} /><label className="c24-field"><span>{locale === "fa" ? "وضعیت محصول" : "Product status"}</span><select className="c24-input" value={status} onChange={e => setStatus(e.target.value)}><option value="">{locale === "fa" ? "همه" : "All"}</option>{["draft", "publish", "trash"].map(v => <option value={v} key={v}>{stateLabel(locale, v)}</option>)}</select></label></div>
       {products.length === 0 ? (
         <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
@@ -434,7 +423,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
           <tbody>
             {products.filter(p => (!status || p.status === status) && `${p.name_fa} ${p.name_en || ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((p) => (
               <tr key={p.id}>
-                <td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
+                <td><div className="c24-row">{p.image && <img src={p.image.url} alt="" width={48} height={48} loading="lazy" style={{ objectFit: "contain" }} />}{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</div></td>
                 <td>{formatPriceToman(locale, p.price_toman)}</td>
                 <td>
                   {stateLabel(locale, p.status)} / {p.available ? t("badgeAvailable") : t("badgeUnavailable")}
@@ -453,19 +442,18 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         </table>
       )}
 
-      <h2 className="c24-section-title">{locale === "fa" ? "دسته‌ها" : "Categories"}</h2>
+      <div className="c24-editor-grid"><h2 className="c24-section-title">{locale === "fa" ? "دسته‌ها" : "Categories"}</h2>
+      <div className="c24-category-image-editor">
+        {catForm.image_id && (mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url) && <img src={mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url} alt="تصویر دسته" width={96} height={96} />}
+        <Button variant="secondary" onClick={() => void pickMedia(false).then(ids => setCatForm(c => ({ ...c, image_id: ids[0] ?? null }))).catch(() => pushToast("انتخاب تصویر ممکن نشد", "danger"))}>انتخاب یا بارگذاری تصویر دسته</Button>
+        {catForm.image_id && <Button variant="ghost" onClick={() => setCatForm(c => ({ ...c, image_id: null }))}>حذف تصویر دسته</Button>}
+      </div>
       <Input
         label={locale === "fa" ? "نام فارسی" : "Name FA"}
         value={catForm.name_fa}
         onChange={(e) => setCatForm((c) => ({ ...c, name_fa: e.target.value }))}
       />
-      <Input
-        label={locale === "fa" ? "نام انگلیسی" : "Name EN"}
-        value={catForm.name_en}
-        onChange={(e) => setCatForm((c) => ({ ...c, name_en: e.target.value }))}
-      />
       <Input label={locale === "fa" ? "توضیح فارسی دسته" : "Category description FA"} value={catForm.description_fa} onChange={e => setCatForm(c => ({ ...c, description_fa: e.target.value }))} />
-      <Input label={locale === "fa" ? "توضیح انگلیسی دسته" : "Category description EN"} value={catForm.description_en} onChange={e => setCatForm(c => ({ ...c, description_en: e.target.value }))} />
       <Input type="number" label={locale === "fa" ? "ترتیب نمایش دسته" : "Category sort order"} value={catForm.sort_order} onChange={e => setCatForm(c => ({ ...c, sort_order: Number(e.target.value) }))} />
       <label className="c24-field">
         <span className="c24-field__label">{locale === "fa" ? "والد" : "Parent"}</span>
@@ -505,16 +493,16 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         {catForm.id ? (
           <Button
             variant="ghost"
-            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, description_fa: "", description_en: "", sort_order: 0 })}
+            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, image_id: null, description_fa: "", description_en: "", sort_order: 0 })}
           >
             {t("cancel")}
           </Button>
         ) : null}
       </div>
-      <ul className="c24-cart-list">
+      </div><ul className="c24-cart-list">
         {categories.map((c) => (
           <li key={c.id} className="c24-cart-row">
-            <div>
+            <div className="c24-row"><img src={categoryImage(c)} alt="" width={64} height={64} style={{ objectFit: "contain" }} />
               {locale === "en" ? c.name_en || c.name_fa : c.name_fa}
               {!c.active || !c.path_active ? (
                 <span className="c24-muted"> ({locale === "fa" ? "غیرفعال" : "inactive"})</span>
@@ -530,6 +518,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
                     name_en: c.name_en ?? "",
                     parent_id: c.parent_id ? String(c.parent_id) : "",
                     active: c.active,
+                    image_id: c.image_id,
                     description_fa: c.description_fa || "", description_en: c.description_en || "", sort_order: c.sort_order,
                   })
                 }

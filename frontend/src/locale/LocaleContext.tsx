@@ -42,11 +42,11 @@ export function LocaleProvider({ children, bootstrapLocale }: Props) {
     return initial;
   });
 
-  const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    applyDocumentLocale(next);
-    storeLocale(next);
-    writeLocaleQuery(next);
+  const setLocale = useCallback(() => {
+    setLocaleState("fa");
+    applyDocumentLocale("fa");
+    storeLocale("fa");
+    writeLocaleQuery("fa");
   }, []);
 
   const value = useMemo<LocaleContextValue>(

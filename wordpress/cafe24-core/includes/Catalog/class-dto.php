@@ -29,6 +29,7 @@ final class Dto {
 	public static function category_public( \WP_Term $term ): array {
 		return array(
 			'id'             => (int) $term->term_id,
+			'image'          => Media::to_dto( (int) get_term_meta( $term->term_id, Meta::TERM_IMAGE_ID, true ) ?: null ),
 			'parent_id'      => (int) $term->parent > 0 ? (int) $term->parent : null,
 			'name_fa'        => (string) $term->name,
 			'name_en'        => Plain_Text::api_optional_string( (string) get_term_meta( $term->term_id, Meta::TERM_NAME_EN, true ) ),
@@ -44,6 +45,7 @@ final class Dto {
 	 */
 	public static function category_admin( \WP_Term $term ): array {
 		$base = self::category_public( $term );
+		$base['image_id'] = (int) get_term_meta( $term->term_id, Meta::TERM_IMAGE_ID, true ) ?: null;
 		$base['active']         = Categories::is_term_active( (int) $term->term_id );
 		$base['path_active']    = Categories::is_path_active( (int) $term->term_id );
 		$base['description_fa'] = (string) get_term_meta( $term->term_id, Meta::TERM_DESCRIPTION_FA, true );

@@ -27,15 +27,7 @@ add_filter( 'theme_page_templates', 'cafe24_theme_register_templates' );
  * Resolve UI locale: valid ?lang= first, otherwise WP locale.
  */
 function cafe24_theme_resolve_locale(): string {
-	if ( isset( $_GET['lang'] ) ) {
-		$lang = sanitize_key( wp_unslash( (string) $_GET['lang'] ) );
-		if ( 'fa' === $lang || 'en' === $lang ) {
-			return $lang;
-		}
-	}
-
-	$locale = determine_locale();
-	return ( is_string( $locale ) && 0 === strpos( $locale, 'en' ) ) ? 'en' : 'fa';
+	return 'fa';
 }
 
 /**
@@ -53,7 +45,7 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 		'restUrl'      => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
 		'nonce'        => wp_create_nonce( 'wp_rest' ),
 		'locale'       => cafe24_theme_resolve_locale(),
-		'theme'        => 'system',
+		'theme'        => 'light',
 		'brandNameFa'  => $settings['brand_name_fa'] ?? 'کافه ۲۴',
 		'brandNameEn'  => $settings['brand_name_en'] ?? 'Cafe 24',
 		'entry'        => $entry,
