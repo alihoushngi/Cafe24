@@ -29,12 +29,16 @@ try {
  $error=Orders::create_from_guest(['items'=>[$item,$item]],'limit38-'.wp_generate_password(8,false));
  check38(is_wp_error($error) && $error->get_error_code()==='quantity_limit','duplicate lines cannot bypass aggregate limit');
  $changed=Products::update($product['id'],['quantity_limit'=>8]); check38($changed['quantity_limit']===8,'per product override');
- $result=Orders::create_from_guest(['items'=>[$item,$item]],'create38-'.wp_generate_password(8,false));
+ $create_key='create38-'.wp_generate_password(8,false);
+ $create_body=['items'=>[$item,$item]];
+ $result=Orders::create_from_guest($create_body,$create_key);
  check38(!is_wp_error($result),'override permits six'); $o=$result['order']; $ids[]=$o['id'];
+ check38(!array_key_exists('settlement',$o),'guest create omits settlement');
  check38(is_wp_error(Products::update($product['id'],['quantity_limit'=>0])),'invalid product limit rejected');
  check38(Products::update($product['id'],['quantity_limit'=>null])['quantity_limit']===5,'clear override restores global');
  $body=['version'=>1,'items'=>[array_merge($item,['quantity'=>2])],'note'=>'edited'];
  $edit=Orders::edit_from_guest($o['public_code'],$body); check38(!is_wp_error($edit) && $edit['version']===2 && $edit['total_toman']===200,'owner edits before preparation');
+ check38(!array_key_exists('settlement',$edit),'guest edit omits settlement');
  check38(is_wp_error(Orders::edit_from_guest($o['public_code'],$body)),'stale edit rejected');
  $other=Guest_Session::create_for_table($table['id']); Guest_Session::set_cookie($other['secret'],time()+3600); $_SERVER['HTTP_X_CAFE24_CSRF']=$other['csrf_token'];
  $error=Orders::edit_from_guest($o['public_code'],array_merge($body,['version'=>2])); check38(is_wp_error($error) && $error->get_error_code()==='not_found','other session cannot edit');
@@ -43,7 +47,16 @@ try {
  $accepted=Orders::update_status($o['id'],'accepted',2); $prepared=Orders::update_status($o['id'],'preparing',$accepted['version']);
  $error=Orders::edit_from_guest($o['public_code'],array_merge($body,['version'=>$prepared['version']])); check38(is_wp_error($error) && $error->get_error_code()==='invalid_transition','preparation blocks edits');
  $settle=Orders::settle($o['id'],'cash',$prepared['version']); check38(!is_wp_error($settle),'settle active card before serving');
+ check38(isset($settle['order']['settlement']['method']),'staff settle keeps settlement metadata');
  $version=$settle['order']['version'];
+ Guest_Session::set_cookie($session['secret'],time()+3600); $_SERVER['HTTP_X_CAFE24_CSRF']=$session['csrf_token']; wp_set_current_user(0);
+ $replay=Orders::create_from_guest($create_body,$create_key);
+ check38(!is_wp_error($replay) && empty($replay['created']) && !array_key_exists('settlement',$replay['order']),'guest POST replay strips settlement');
+ $rest_req=new WP_REST_Request('POST'); $rest_req->set_header('Idempotency-Key',$create_key); $rest_req->set_header('Content-Type','application/json'); $rest_req->set_body(wp_json_encode($create_body));
+ $rest=\Cafe24\Rest_Orders::create($rest_req);
+ check38(!is_wp_error($rest) && !array_key_exists('settlement',$rest->get_data()['data']),'Rest_Orders create replay strips settlement');
+ $by_code=Orders::get_for_guest_by_code($o['public_code']); check38(!is_wp_error($by_code) && !array_key_exists('settlement',$by_code),'guest GET by code strips settlement');
+ wp_set_current_user($admin->ID); $_SERVER['HTTP_X_WP_NONCE']=wp_create_nonce('wp_rest');
  $denied=wp_insert_user(['user_login'=>'denied38_'.wp_generate_password(8,false),'user_pass'=>wp_generate_password(32),'role'=>'waiter']); $users[]=$denied;
  wp_set_current_user($denied); $_SERVER['HTTP_X_WP_NONCE']=wp_create_nonce('wp_rest'); check38(is_wp_error(Orders::delete_order($o['id'],$version)),'ordinary waiter cannot delete');
  foreach (['blumy','mohammadnikkar'] as $login) {

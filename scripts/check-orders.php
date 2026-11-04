@@ -111,10 +111,22 @@ c24_assert( 'served', ! is_wp_error( $u3 ) && Order_Status::SERVED === $u3['stat
 
 $settle = Orders::settle( $oid, 'cash', (int) $u3['version'] );
 c24_assert( 'settle', ! is_wp_error( $settle ) && 'paid' === $settle['order']['payment_status'] );
+c24_assert( 'staff settle keeps settlement', ! is_wp_error( $settle ) && isset( $settle['order']['settlement']['method'] ) );
 $settle2 = Orders::settle( $oid, 'cash', (int) $settle['order']['version'] );
 c24_assert( 'settle replay', ! is_wp_error( $settle2 ) && ! empty( $settle2['settlement_replay'] ) );
 $cancel = Orders::update_status( $oid, Order_Status::CANCELLED, (int) $settle['order']['version'] );
 c24_assert( 'settled cannot cancel', is_wp_error( $cancel ) );
+
+if ( ! is_wp_error( $sess ) ) {
+	Guest_Session::set_cookie( $sess['secret'], time() + 3600 );
+	$_SERVER['HTTP_X_CAFE24_CSRF'] = $sess['csrf_token'];
+	wp_set_current_user( 0 );
+	$guest_replay = Orders::create_from_guest( $body, 'idem-key-001' );
+	c24_assert(
+		'guest settled idempotency strips settlement',
+		! is_wp_error( $guest_replay ) && empty( $guest_replay['created'] ) && ! array_key_exists( 'settlement', $guest_replay['order'] )
+	);
+}
 
 // Other session cannot read.
 $sess2 = Guest_Session::create_for_table( $tid );

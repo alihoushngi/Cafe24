@@ -87,7 +87,7 @@ final class Orders {
 			if ( ! hash_equals( (string) $existing['request_hash'], $request_hash ) ) {
 				return Http::error( 'idempotency_conflict', __( 'Idempotency key reused with different payload.', 'cafe24' ), 409 );
 			}
-			$dto = self::get_dto( (int) $existing['id'] );
+			$dto = self::guest_safe_dto( self::get_dto( (int) $existing['id'] ), $actor_id );
 			if ( is_wp_error( $dto ) ) {
 				return $dto;
 			}
@@ -120,7 +120,7 @@ final class Orders {
 				if ( ! hash_equals( (string) $existing2['request_hash'], $request_hash ) ) {
 					return Http::error( 'idempotency_conflict', __( 'Idempotency key reused with different payload.', 'cafe24' ), 409 );
 				}
-				$dto = self::get_dto( (int) $existing2['id'] );
+				$dto = self::guest_safe_dto( self::get_dto( (int) $existing2['id'] ), $actor_id );
 				return is_wp_error( $dto ) ? $dto : array( 'order' => $dto, 'created' => false );
 			}
 
@@ -179,8 +179,23 @@ final class Orders {
 			\Cafe24\Ops\Push_Delivery::enqueue_for_event( (int) $event_id );
 		}
 
-		$dto = self::get_dto( $order_id );
+		$dto = self::guest_safe_dto( self::get_dto( $order_id ), $actor_id );
 		return is_wp_error( $dto ) ? $dto : array( 'order' => $dto, 'created' => true );
+	}
+
+	/**
+	 * Strip settlement from guest-facing order payloads; staff/admin keep full DTO.
+	 *
+	 * @param array<string, mixed>|\WP_Error $dto Order DTO or error.
+	 * @param int|null                       $actor_id Staff actor id, or null for guest.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private static function guest_safe_dto( $dto, ?int $actor_id ) {
+		if ( is_wp_error( $dto ) || null !== $actor_id ) {
+			return $dto;
+		}
+		unset( $dto['settlement'] );
+		return $dto;
 	}
 
 	/**
@@ -425,9 +440,9 @@ final class Orders {
 		$items = array();
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $oid ) {
-				$dto = self::get_dto( (int) $oid );
+				$dto = self::guest_safe_dto( self::get_dto( (int) $oid ), null );
 				if ( ! is_wp_error( $dto ) ) {
-					unset( $dto['events'], $dto['settlement'] );
+					unset( $dto['events'] );
 					$items[] = $dto;
 				}
 			}
@@ -453,11 +468,7 @@ final class Orders {
 		if ( ! is_array( $row ) || (int) $row['session_id'] !== (int) $session['id'] ) {
 			return Http::error( 'not_found', __( 'Order not found.', 'cafe24' ), 404 );
 		}
-		$dto = self::get_dto( (int) $row['id'] );
-		if ( ! is_wp_error( $dto ) ) {
-			unset( $dto['settlement'] );
-		}
-		return $dto;
+		return self::guest_safe_dto( self::get_dto( (int) $row['id'] ), null );
 	}
 
 	/**
@@ -482,11 +493,7 @@ final class Orders {
 		if ( ! is_array( $row ) ) {
 			return Http::error( 'not_found', __( 'Order not found.', 'cafe24' ), 404 );
 		}
-		$dto = self::get_dto( (int) $row['id'] );
-		if ( ! is_wp_error( $dto ) ) {
-			unset( $dto['settlement'] );
-		}
-		return $dto;
+		return self::guest_safe_dto( self::get_dto( (int) $row['id'] ), null );
 	}
 
 	/**
@@ -748,7 +755,7 @@ final class Orders {
 			if ( false === $wpdb->update( $wpdb->prefix . 'c24_orders', array( 'total_toman' => $priced['total'], 'note' => $canonical['note'], 'version' => $version + 1, 'updated_at' => DateTime::utc_now_mysql() ), array( 'id' => $id, 'version' => $version ) ) ) { throw new \RuntimeException( 'edit_order' ); }
 			Events::append_or_throw( $id, null, null, 'order_edited', $row['status'], $row['status'], array( 'previous_total_toman' => (int) $row['total_toman'], 'total_toman' => $priced['total'] ) );
 			$wpdb->query( 'COMMIT' );
-			return self::get_dto( $id );
+			return self::guest_safe_dto( self::get_dto( $id ), null );
 		} catch ( \Throwable $e ) { $wpdb->query( 'ROLLBACK' ); return Http::error( 'temporarily_unavailable', 'ویرایش ذخیره نشد؛ دوباره سفارش را دریافت کنید.', 503 ); }
 	}
 

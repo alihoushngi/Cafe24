@@ -19,7 +19,7 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
     let busy = false;
     let list: PublicCategory[] | null = null;
     let cursor = { category: 0, page: 1 };
-    let initial = true;
+    let firstChunk = true;
     const nextKey = `${category}|${search}`;
     const soft = feedKey.current !== null && nextKey === feedKey.current;
     feedKey.current = nextKey;
@@ -33,7 +33,9 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
     const load = async () => {
       if (busy || !active || (list && cursor.category >= list.length)) return;
       busy = true;
-      if (initial) {
+      // Capture before any await/setState so StrictMode updaters never read a mutated flag.
+      const replace = soft && firstChunk;
+      if (firstChunk) {
         if (!soft) setLoading(true);
       } else {
         setLoadingMore(true);
@@ -50,15 +52,23 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
         if (!active) return;
         cursor = result.next;
         const group = result.group;
-        if (group) setGroups(previous => {
-          if (initial && soft) return [group];
-          const existing = previous.find(g => g.category.id === group.category.id);
-          if (!existing) return [...previous, group];
-          const ids = new Set(existing.products.map(p => p.id));
-          return previous.map(g => g === existing ? { ...g, products: [...g.products, ...group.products.filter(p => !ids.has(p.id))] } : g);
-        });
+        if (group) {
+          setGroups(previous => {
+            if (replace) return [group];
+            const existing = previous.find(g => g.category.id === group.category.id);
+            if (!existing) return [...previous, group];
+            const fresh = new Map(group.products.map(p => [p.id, p]));
+            const merged = existing.products.map(p => fresh.get(p.id) ?? p);
+            const ids = new Set(existing.products.map(p => p.id));
+            return previous.map(g => g === existing
+              ? { ...g, products: [...merged, ...group.products.filter(p => !ids.has(p.id))] }
+              : g);
+          });
+        } else if (replace) {
+          setGroups([]);
+        }
         setHasMore(cursor.category < list.length);
-        initial = false;
+        firstChunk = false;
       } catch { if (active) setError(true); }
       finally { busy = false; if (active) { setLoading(false); setLoadingMore(false); } }
     };
