@@ -11,6 +11,9 @@
 .c24-section-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:24px 0 16px; }
 .c24-section-heading h2 { margin:0; font-size:20px; }
 .c24-section-heading .c24-muted { font-size:12px; }
+.c24-menu-group { margin-block:32px; }
+.c24-menu-group > .c24-section-heading { padding-block:12px; border-bottom:1px solid var(--color-border); }
+.c24-menu-sentinel { min-height:48px; text-align:center; margin-block:24px; }
 .c24-category-grid { display:grid; grid-auto-flow:column; grid-template-rows:repeat(2,78px); grid-auto-columns:174px; gap:12px; overflow-x:auto; padding:6px 2px 12px; scrollbar-width:thin; }
 .c24-category-tile { display:flex; flex-direction:row-reverse; align-items:center; justify-content:space-between; gap:6px; padding:8px 12px; border:1px solid transparent; border-radius:18px; background:#efeeec; color:var(--color-text); cursor:pointer; font-size:12px; font-weight:600; }
 .c24-category-tile img { width:72px; height:76px; margin-top:-14px; object-fit:contain; filter:drop-shadow(0 5px 3px #29201b18); }

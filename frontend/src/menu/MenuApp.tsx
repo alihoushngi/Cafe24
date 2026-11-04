@@ -12,11 +12,12 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Dialog } from "@/ui/Dialog";
 import { useToast } from "@/ui/Toast";
 import type { PublicCategory, PublicProduct } from "@/types/catalog";
-import { apiFetch, createOrder, exchangeSession, fetchCategories, fetchMyOrders, fetchOrderByKey, fetchProduct, fetchProducts, fetchSession, type ApiError, type Envelope } from "@/api/client";
+import { apiFetch, createOrder, exchangeSession, fetchMyOrders, fetchOrderByKey, fetchProduct, fetchSession, type ApiError, type Envelope } from "@/api/client";
 import { acceptPriceUpdates, addLine, applyPriceChanges, cartTotal, clearCart, loadCart, saveCart, setProductQuantity, setLineQuantity, type CartLine } from "./cartStore";
 import { archiveUnresolvedIntent, buildIntent, clearIntent, intentMatchesSession, loadIntent, saveIntent, type OrderIntent } from "./orderIntent";
 import { MenuIcon } from "./MenuIcons";
 import { menuRoute, type View } from "./menuRoute";
+import { useMenuFeed } from "./useMenuFeed";
 import "./menu.css";
 
 type Session = { session_ref: string; table: { id: number; label: string }; csrf_token: string };
@@ -42,15 +43,12 @@ export function MenuApp() {
   const fa = locale === "fa";
   const text = (f: string, e: string) => fa ? f : e;
   const [url, setUrl] = useState(() => menuRoute(location.search));
-  const [categories, setCategories] = useState<PublicCategory[]>([]);
-  const [products, setProducts] = useState<PublicProduct[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { categories, groups, loading, error, hasMore, loadMore } = useMenuFeed(url.category, query, refresh);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const products = groups.flatMap(g => g.products);
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [productLoading, setProductLoading] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
@@ -101,7 +99,7 @@ export function MenuApp() {
     }
   }, []);
   useEffect(() => { const pop = () => setUrl(menuRoute(location.search)); addEventListener("popstate", pop); return () => removeEventListener("popstate", pop); }, []);
-  useEffect(() => { const id = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 250); return () => clearTimeout(id); }, [search]);
+  useEffect(() => { const id = setTimeout(() => { setQuery(search.trim()); }, 250); return () => clearTimeout(id); }, [search]);
   useEffect(() => { setPersistWarn(!saveCart(cart).ok); }, [cart]);
   useEffect(() => {
     let active = true;
@@ -119,15 +117,13 @@ export function MenuApp() {
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    let active = true; setLoading(true); setError(null);
-    const q = new URLSearchParams({ page: String(page), per_page: "20" });
-    if (url.category) q.set("category_id", String(url.category));
-    if (query) q.set("search", query);
-    void Promise.all([fetchCategories(), fetchProducts(q)]).then(([c, p]) => {
-      if (active) { setCategories(c.data); setProducts(p.data); setTotalPages(p.meta?.total_pages || 1); }
-    }).catch(() => { if (active) setError("menu"); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [page, url.category, query, refresh]);
+    if (url.view !== "menu" || loading || error || !hasMore || !sentinel.current || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) loadMore();
+    }, { rootMargin: "350px" });
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [url.view, loading, error, hasMore, loadMore, groups]);
   useEffect(() => {
     let active = true; setProduct(null); setQty(1); setNote(""); setGalleryIndex(0);
     if (!url.product) return;
@@ -232,7 +228,7 @@ export function MenuApp() {
     catch (e) { failure(e); } finally { setBusy(false); }
   }
   function openCategory(id: number) {
-    setSearch(""); setQuery(""); setPage(1);
+    setSearch(""); setQuery("");
     navigate("menu", { category: id });
   }
   const categoryTile = (c: PublicCategory) => <button className="c24-category-tile" key={c.id} aria-pressed={url.view === "menu" && url.category === c.id} onClick={() => openCategory(c.id)}><img src={categoryImage(c)} alt="" loading="lazy" /><span>{name(c)}</span></button>;
@@ -253,22 +249,23 @@ export function MenuApp() {
     {url.view === "menu" && <section className="c24-menu-section">
 
       <Search value={search} onChange={e => setSearch(e.target.value)} placeholder={text("قهوه، نوشیدنی، یک طعم تازه…", "Coffee, a bite, something new…")} label={t("search")} clearLabel={t("searchClear")} onClear={() => setSearch("")} />
-      {url.category && <div className="c24-category-path"><button onClick={() => { navigate("menu", { category: null }); setPage(1); }}>{text("همه منو", "Full menu")}</button>{crumbs.map(c => <span key={c.id}> / <button onClick={() => { navigate("menu", { category: c.id }); setPage(1); }}>{name(c)}</button></span>)}</div>}
+      {url.category && <div className="c24-category-path"><button onClick={() => { navigate("menu", { category: null }); }}>{text("همه منو", "Full menu")}</button>{crumbs.map(c => <span key={c.id}> / <button onClick={() => { navigate("menu", { category: c.id }); }}>{name(c)}</button></span>)}</div>}
       <div className="c24-section-heading"><h2>دسته‌بندی‌ها</h2><Button variant="ghost" onClick={() => navigate("categories", { category: null })}>مشاهده همه</Button></div>
       <div className="c24-category-grid" aria-label="دسته‌بندی‌های منو">{(children.length ? children : siblings.length ? siblings : categories.filter(c => !c.parent_id)).map(categoryTile)}</div>
-      <div className="c24-section-heading"><h2>{selectedCategory ? name(selectedCategory) : text("منوی کافه", "On the menu")}</h2><span className="c24-muted">{text("یک انتخاب خوش‌طعم", "Find something you love")}</span></div>
-      {loading && <Skeleton lines={4} block />}
-      {error && <ErrorState title={t("errorTitle")} body={text("دریافت منو ممکن نشد", "We could not load the menu")} action={<Button onClick={() => setRefresh(n => n + 1)}>{t("retry")}</Button>} />}
+      <div className="c24-section-heading"><h2>{text("منوی کافه", "On the menu")}</h2><span className="c24-muted">{text("یک انتخاب خوش‌طعم", "Find something you love")}</span></div>
+      {error && <ErrorState title={t("errorTitle")} body="دریافت ادامهٔ منو ممکن نشد" action={<Button onClick={loadMore}>{t("retry")}</Button>} />}
       {!loading && !error && !products.length && <EmptyState title={text("چیزی پیدا نشد", "Nothing here yet")} body={text("جست‌وجو یا دسته دیگری را امتحان کنید", "Try another search or category.")} />}
-      {!loading && !error && <ul className="c24-product-grid">{products.map(p => {
+      {groups.map(group => <section key={group.category.id} className="c24-menu-group" aria-labelledby={`category-${group.category.id}`}><div className="c24-section-heading"><h2 id={`category-${group.category.id}`}>{name(group.category)}</h2></div><ul className="c24-product-grid">{group.products.map(p => {
         const quantity = cart.filter(l => l.productId === p.id).reduce((sum, l) => sum + l.quantity, 0);
         return <li key={p.id}><article className="c24-product-card" data-tone={p.id % 6}><button className="c24-product-card__media" aria-label={`جزئیات ${name(p)}`} onClick={() => navigate("menu", { product: p.id })}><FoodImage src={p.image?.url} name={name(p)} /></button><div className="c24-product-card__body"><h3><button onClick={() => navigate("menu", { product: p.id })}>{name(p)}</button></h3><strong className="c24-card-price">{formatPriceToman(locale, p.price_toman)}</strong><div className="c24-card-foot">{quantity ? <QuantityControl value={quantity} min={0} max={Math.max(99, quantity)} disabled={locked || !p.available} label={`تعداد ${name(p)}`} decreaseLabel={`کم کردن ${name(p)}`} increaseLabel={`افزودن ${name(p)}`} onChange={q => setCart(prev => setProductQuantity(prev, p, q))} /> : <Button className="c24-card-add" disabled={!p.available || locked} onClick={() => setCart(prev => addLine(prev, p, 1, ""))}>{p.available ? "افزودن به سفارش" : "فعلاً ناموجود"}</Button>}</div></div></article></li>;
-      })}</ul>}
-      {pages(page, totalPages, setPage)}
+      })}</ul></section>)}
+      <div ref={sentinel} className="c24-menu-sentinel" aria-live="polite" aria-busy={loading}>
+        {loading ? <><span className="c24-muted">در حال دریافت منو…</span><Skeleton lines={2} block /></> : !error && hasMore ? <Button variant="ghost" onClick={loadMore}>نمایش ادامهٔ منو</Button> : !error && products.length > 0 ? <p className="c24-muted">به انتهای منو رسیدید</p> : null}
+      </div>
     </section>}
 
     {url.view === "categories" && <section className="c24-categories-page" aria-labelledby="c24-categories-title">
-      <div className="c24-section-heading"><h2 id="c24-categories-title">دسته‌بندی‌ها</h2><Button variant="ghost" onClick={() => { setSearch(""); setQuery(""); setPage(1); navigate("menu", { category: null }); }}>بازگشت به منو</Button></div>
+      <div className="c24-section-heading"><h2 id="c24-categories-title">دسته‌بندی‌ها</h2><Button variant="ghost" onClick={() => { setSearch(""); setQuery(""); navigate("menu", { category: null }); }}>بازگشت به منو</Button></div>
       {loading && <Skeleton lines={4} block />}
       {error && <ErrorState title={t("errorTitle")} body="دریافت دسته‌بندی‌ها ممکن نشد" action={<Button onClick={() => setRefresh(n => n + 1)}>{t("retry")}</Button>} />}
       {!loading && !error && (categories.length ? <div className="c24-category-grid c24-category-grid--all" aria-label="همه دسته‌بندی‌ها">{categories.map(categoryTile)}</div> : <EmptyState title="هنوز دسته‌بندی‌ای ثبت نشده" body="دسته‌بندی‌های منو به‌زودی اینجا نمایش داده می‌شوند" />)}
@@ -282,7 +279,7 @@ export function MenuApp() {
 
     {url.view === "review" && <section className="c24-review"><div className="c24-page-title"><MenuIcon name="star" /><h2>{text("لحظه‌تان چطور بود؟", "How was your cafe moment?")}</h2><p className="c24-muted">{text("نظر شما به بهتر شدن کافه کمک می‌کند", "Your feedback helps us make every visit better.")}</p></div>{reviewDone ? <div className="c24-success-card"><MenuIcon name="check" /><h3>{text("ممنون از همراهی شما", "Thank you for sharing")}</h3><p>{text("نظر شما پس از بررسی منتشر می‌شود", "Your review will be published after moderation.")}</p></div> : <form onSubmit={e => { e.preventDefault(); void submitReview(); }}><fieldset className="c24-rating"><legend>{text("امتیاز شما از ۵", "Your rating out of 5")}</legend><div>{[1,2,3,4,5].map(n => <label key={n} className={n <= rating ? "is-selected" : ""}><input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} aria-label={text(`${n} از ۵`, `${n} out of 5`)} /><MenuIcon name="star" /></label>)}</div></fieldset><label className="c24-field"><span>{text("تجربه شما (اختیاری)", "Your experience (optional)")}</span><textarea className="c24-textarea" value={review} onChange={e => setReview(e.target.value)} maxLength={1000} rows={5} /></label><Button className="c24-cta-full" loading={busy} disabled={!session} type="submit">{text("ثبت نظر", "Send feedback")}</Button></form>}</section>}
 
-    <div className="c24-bottom-wrap">{cart.length > 0 && url.view === "menu" && !url.product && <button className="c24-cart-float" onClick={() => navigate("cart")}><span><MenuIcon name="bag" />{text("مشاهده سبد", "View your order")} <b>{formatNumber(locale, cart.reduce((n,l) => n + l.quantity, 0))}</b></span><strong>{formatPriceToman(locale, total)}</strong></button>}<nav className="c24-bottom-nav" aria-label={text("دسترسی سریع", "Quick navigation")}>{([{ view: "menu", icon: "menu", label: text("منو", "Menu") }, { view: "categories", icon: "categories", label: "دسته‌بندی‌ها" }, { view: "cart", icon: "bag", label: text("سبد", "Cart") }, { view: "review", icon: "star", label: text("نظر شما", "Feedback") }] as const).map(item => <button key={item.view} aria-current={url.view === item.view ? "page" : undefined} onClick={() => { if (item.view === "menu") { setPage(1); setSearch(""); setQuery(""); } navigate(item.view, { category: null }); }}><MenuIcon name={item.icon} /><span>{item.label}</span></button>)}<button onClick={() => setCallOpen(true)}><MenuIcon name="bell" /><span>{text("گارسون", "Waiter")}</span></button></nav></div>
+    <div className="c24-bottom-wrap">{cart.length > 0 && url.view === "menu" && !url.product && <button className="c24-cart-float" onClick={() => navigate("cart")}><span><MenuIcon name="bag" />{text("مشاهده سبد", "View your order")} <b>{formatNumber(locale, cart.reduce((n,l) => n + l.quantity, 0))}</b></span><strong>{formatPriceToman(locale, total)}</strong></button>}<nav className="c24-bottom-nav" aria-label={text("دسترسی سریع", "Quick navigation")}>{([{ view: "menu", icon: "menu", label: text("منو", "Menu") }, { view: "categories", icon: "categories", label: "دسته‌بندی‌ها" }, { view: "cart", icon: "bag", label: text("سبد", "Cart") }, { view: "review", icon: "star", label: text("نظر شما", "Feedback") }] as const).map(item => <button key={item.view} aria-current={url.view === item.view ? "page" : undefined} onClick={() => { if (item.view === "menu") { setSearch(""); setQuery(""); } navigate(item.view, { category: null }); }}><MenuIcon name={item.icon} /><span>{item.label}</span></button>)}<button onClick={() => setCallOpen(true)}><MenuIcon name="bell" /><span>{text("گارسون", "Waiter")}</span></button></nav></div>
 
     <Dialog open={!!url.product} variant="sheet" title={product ? name(product) : text("جزئیات محصول", "Product details")} closeLabel={t("close")} onClose={() => navigate(url.view)}>{productLoading ? <Skeleton lines={3} block /> : product ? <div className="c24-product-detail" data-tone={product.id % 6}><div className="c24-detail-hero"><FoodImage className="c24-detail-photo" src={photos[galleryIndex]?.url} name={name(product)} /></div>{photos.length > 1 && <div className="c24-gallery">{photos.map((photo,i) => <button key={photo.url} aria-label={text(`تصویر ${i + 1}`, `Image ${i + 1}`)} aria-pressed={i === galleryIndex} onClick={() => setGalleryIndex(i)}><img src={photo.url} alt="" /></button>)}</div>}<div className="c24-detail-heading"><span>{selectedCategory ? name(selectedCategory) : text("از منوی کافه", "From our menu")}</span><strong>{formatPriceToman(locale, product.price_toman)}</strong></div><p lang={!fa && !product.description_en ? "fa" : locale} dir={!fa && !product.description_en ? "rtl" : undefined}>{!fa ? product.description_en || product.description_fa : product.description_fa}</p><label className="c24-field"><span>{text("یادداشت این محصول", "A note for this item")}</span><textarea className="c24-textarea" rows={2} value={note} maxLength={300} onChange={e => setNote(e.target.value)} /></label><div className="c24-detail-actions"><QuantityControl value={qty} onChange={setQty} min={1} max={99} label={t("quantityLabel")} decreaseLabel={t("decrease")} increaseLabel={t("increase")} /><Button disabled={!product.available || locked} onClick={() => { setCart(prev => addLine(prev, product, qty, note)); navigate(url.view); pushToast(text("به سبد اضافه شد", "Added to your cart"), "success"); }}>{product.available ? text("افزودن به سبد", "Add to order") : text("فعلاً ناموجود", "Unavailable")}</Button></div></div> : <p>{text("دریافت محصول ممکن نشد", "Could not load this item")}</p>}</Dialog>
     <Dialog open={confirmSubmit} variant="sheet" title={text("تأیید سفارش", "Confirm your order")} closeLabel={t("close")} onClose={() => setConfirmSubmit(false)}><div className="c24-confirm-table"><MenuIcon name="coffee" /><span>{text("سفارش برای میز", "Order for table")}</span><strong>{session?.table.label}</strong></div><div className="c24-cart-summary"><span>{text("مبلغ سفارش", "Order total")}</span><strong>{formatPriceToman(locale, total)}</strong></div><p className="c24-muted">{text("پرداخت در کافه انجام می‌شود؛ با ثبت سفارش، گارسون مطلع خواهد شد", "Payment is made at the cafe. Placing this order notifies your waiter.")}</p><Button className="c24-cta-full" loading={busy} onClick={() => void sendOrder()}>{text("ثبت نهایی سفارش", "Place order")}</Button></Dialog>
