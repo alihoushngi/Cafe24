@@ -1,5 +1,6 @@
 #!/bin/sh
 # Requires official Android SDK build-tools 35, platform 35, JDK 17. No Gradle or runtime dependencies.
+# Builds customer (ir.menucafe24.app) and management (ir.menucafe24.manage) APKs.
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 : "${ANDROID_BUILD_TOOLS:?Set Android build-tools directory}"
@@ -8,16 +9,49 @@ ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 : "${CAFE24_KEYSTORE:?Set private release keystore path outside repository}"
 : "${CAFE24_STORE_PASSWORD_FILE:?Set private password file path}"
 export PATH="$JAVA_HOME/bin:$PATH"
-OUT="$ROOT/dist/android"
-mkdir -p "$OUT/classes" "$OUT/dex"
-"$ANDROID_BUILD_TOOLS/aapt2" compile --dir "$ROOT/android/res" -o "$OUT/resources.zip"
-"$ANDROID_BUILD_TOOLS/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" --manifest "$ROOT/android/AndroidManifest.xml" "$OUT/resources.zip"
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR:$ANDROID_BUILD_TOOLS/core-lambda-stubs.jar" -d "$OUT/classes" "$ROOT/android/src/ir/menucafe24/app/MainActivity.java"
-"$ANDROID_BUILD_TOOLS/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$OUT/dex" "$OUT/classes/ir/menucafe24/app/"*.class
-cp "$OUT/base.apk" "$OUT/unsigned.apk"
-(cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
-"$ANDROID_BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" sign --ks "$CAFE24_KEYSTORE" --ks-key-alias cafe24 --ks-pass "file:$CAFE24_STORE_PASSWORD_FILE" --out "$ROOT/dist/cafe24-1.4.0.apk" "$OUT/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$ROOT/dist/cafe24-1.4.0.apk"
+
+VERSION_NAME="${CAFE24_ANDROID_VERSION:-1.4.0}"
+OUT_ROOT="$ROOT/dist/android"
 mkdir -p "$ROOT/wordpress/cafe24-core/assets/android"
-cp "$ROOT/dist/cafe24-1.4.0.apk" "$ROOT/wordpress/cafe24-core/assets/android/cafe24.apk"
+
+build_one() {
+  role="$1"
+  package_path="$2"
+  apk_name="$3"
+  plugin_name="$4"
+  src="$ROOT/android/$role"
+  out="$OUT_ROOT/$role"
+  mkdir -p "$out/classes" "$out/dex"
+  rm -f "$out/resources.zip" "$out/base.apk" "$out/unsigned.apk" "$out/aligned.apk"
+  "$ANDROID_BUILD_TOOLS/aapt2" compile --dir "$src/res" -o "$out/resources.zip"
+  mkdir -p "$out/java"
+  "$ANDROID_BUILD_TOOLS/aapt2" link -o "$out/base.apk" -I "$ANDROID_JAR" --manifest "$src/AndroidManifest.xml" --java "$out/java" "$out/resources.zip"
+  javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR:$ANDROID_BUILD_TOOLS/core-lambda-stubs.jar" -d "$out/classes" \
+    "$out/java/$package_path"/R.java "$src/src/$package_path"/*.java
+  "$ANDROID_BUILD_TOOLS/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$out/dex" "$out/classes/$package_path"/*.class
+  cp "$out/base.apk" "$out/unsigned.apk"
+  (cd "$out/dex" && zip -q "$out/unsigned.apk" classes.dex)
+  "$ANDROID_BUILD_TOOLS/zipalign" -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
+  "$ANDROID_BUILD_TOOLS/apksigner" sign --ks "$CAFE24_KEYSTORE" --ks-key-alias cafe24 --ks-pass "file:$CAFE24_STORE_PASSWORD_FILE" --out "$ROOT/dist/$apk_name" "$out/aligned.apk"
+  "$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$ROOT/dist/$apk_name"
+  cp "$ROOT/dist/$apk_name" "$ROOT/wordpress/cafe24-core/assets/android/$plugin_name"
+  echo "Built $ROOT/dist/$apk_name -> assets/android/$plugin_name"
+}
+
+TARGET="${1:-all}"
+case "$TARGET" in
+  customer)
+    build_one customer ir/menucafe24/app "cafe24-${VERSION_NAME}.apk" cafe24.apk
+    ;;
+  manage|management)
+    build_one manage ir/menucafe24/manage "cafe24-manage-${VERSION_NAME}.apk" cafe24-manage.apk
+    ;;
+  all)
+    build_one customer ir/menucafe24/app "cafe24-${VERSION_NAME}.apk" cafe24.apk
+    build_one manage ir/menucafe24/manage "cafe24-manage-${VERSION_NAME}.apk" cafe24-manage.apk
+    ;;
+  *)
+    echo "Usage: $0 [all|customer|manage]" >&2
+    exit 2
+    ;;
+esac

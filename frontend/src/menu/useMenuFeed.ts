@@ -7,6 +7,7 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [groups, setGroups] = useState<MenuGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const loader = useRef<() => Promise<void>>();
@@ -17,10 +18,13 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
     let busy = false;
     let list: PublicCategory[] | null = null;
     let cursor = { category: 0, page: 1 };
-    setGroups([]); setLoading(true); setError(false); setHasMore(true);
+    let initial = true;
+    setGroups([]); setLoading(true); setLoadingMore(false); setError(false); setHasMore(true);
     const load = async () => {
       if (busy || !active || (list && cursor.category >= list.length)) return;
-      busy = true; setLoading(true); setError(false);
+      busy = true;
+      if (initial) setLoading(true); else setLoadingMore(true);
+      setError(false);
       try {
         if (!list) {
           const response = await fetchCategories();
@@ -39,13 +43,14 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
           return previous.map(g => g === existing ? { ...g, products: [...g.products, ...group.products.filter(p => !ids.has(p.id))] } : g);
         });
         setHasMore(cursor.category < list.length);
+        initial = false;
       } catch { if (active) setError(true); }
-      finally { busy = false; if (active) setLoading(false); }
+      finally { busy = false; if (active) { setLoading(false); setLoadingMore(false); } }
     };
     loader.current = load;
     void load();
     return () => { active = false; loader.current = undefined; };
   }, [category, search, refresh]);
 
-  return { categories, groups, loading, error, hasMore, loadMore };
+  return { categories, groups, loading, loadingMore, error, hasMore, loadMore };
 }

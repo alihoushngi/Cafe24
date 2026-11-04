@@ -82,31 +82,6 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
-  const [importFile, setImportFile] = useState<File | null>(null);
-  const [importStatus, setImportStatus] = useState("");
-
-  async function importMenu() {
-    if (!importFile || busy) return;
-    setBusy(true);
-    try {
-      if (importFile.size > 20000000) throw new Error(locale === "fa" ? "حداکثر حجم فایل ۲۰ مگابایت است" : "File limit is 20MB");
-      const data: unknown = JSON.parse(await importFile.text());
-      const rows = (data as { products?: unknown[] })?.products;
-      if (!Array.isArray(rows) || !rows.length || rows.length > 120) throw new Error(locale === "fa" ? "فایل منو معتبر نیست" : "Invalid menu file");
-      for (let i = 0; i < rows.length; i++) {
-        setImportStatus(`${i + 1} / ${rows.length}`);
-        await staffMutate("admin/catalog/import-product", "POST", rows[i]);
-      }
-      setImportStatus(locale === "fa" ? `${rows.length} آیتم بررسی و وارد شد؛ موارد قبلی تکرار نشدند.` : `${rows.length} items processed; existing imports skipped.`);
-      pushToast(locale === "fa" ? `${rows.length} آیتم بررسی و وارد شد` : `${rows.length} items processed`, "success");
-      await onReload();
-    } catch (e) {
-      const message = (e as Error).message || "Import failed";
-      setImportStatus(previous => `${previous} · ${message}`);
-      pushToast(message, "danger");
-      await onReload();
-    } finally { setBusy(false); }
-  }
 
   function pickMedia(multiple: boolean): Promise<number[]> {
     return new Promise((resolve, reject) => {
@@ -265,13 +240,6 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
 
   return (
     <section className="c24-stack">
-      <details className="c24-lab-note">
-        <summary>{locale === "fa" ? "درون‌ریزی منو با تصویر" : "Import menu with images"}</summary>
-        <p>{locale === "fa" ? "فایل JSON آمادهٔ کافه را انتخاب کنید. آیتم‌های واردشدهٔ قبلی بازنویسی نمی‌شوند؛ پس از خطا می‌توانید همان فایل را دوباره اجرا کنید." : "Choose a prepared Cafe24 JSON file. Existing imports are preserved; retry the same file after an error."}</p>
-        <Input type="file" accept="application/json,.json" label={locale === "fa" ? "فایل منو" : "Menu file"} disabled={busy} onChange={e => setImportFile(e.target.files?.[0] ?? null)} />
-        <Button disabled={!importFile || busy} loading={busy} onClick={() => void importMenu()}>{locale === "fa" ? "شروع درون‌ریزی منو" : "Start menu import"}</Button>
-        <p role="status" aria-live="polite">{importStatus}</p>
-      </details>
       <Button onClick={() => { setForm(emptyProduct()); setEditorOpen(true); }}>افزودن محصول جدید</Button>
       <Dialog open={editorOpen} variant="sheet" title={form.id ? "ویرایش محصول" : "محصول جدید"} closeLabel={t("close")} onClose={() => setEditorOpen(false)}><div className="c24-editor-grid"><h2 id="c24-product-editor" className="c24-section-title">
         {form.id

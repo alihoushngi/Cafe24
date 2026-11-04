@@ -131,6 +131,7 @@ final class Assets {
 			'logoutUrl' => html_entity_decode( wp_logout_url(), ENT_QUOTES, 'UTF-8' ),
 			'logoUrl' => CAFE24_CORE_URL . 'assets/brand/logo.webp',
 			'androidApkUrl' => is_file( CAFE24_CORE_DIR . 'assets/android/cafe24.apk' ) ? CAFE24_CORE_URL . 'assets/android/cafe24.apk' : null,
+			'androidManageApkUrl' => is_file( CAFE24_CORE_DIR . 'assets/android/cafe24-manage.apk' ) ? CAFE24_CORE_URL . 'assets/android/cafe24-manage.apk' : null,
 			'manifestUrl' => rest_url( 'cafe24/v1/pwa/manifest.webmanifest' ),
 			'swUrl' => rest_url( 'cafe24/v1/pwa/sw.js' ),
 			'swScope' => trailingslashit( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?: '/' ) ),

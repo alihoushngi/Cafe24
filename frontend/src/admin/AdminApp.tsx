@@ -1,7 +1,8 @@
 import { PersianDateInput } from "@/ui/PersianDateInput";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { AppChrome } from "@/app/AppChrome";
+import { InstallButton } from "@/pwa/InstallButton";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatDateTime, formatPriceToman, stateLabel, tehranInputToUtc } from "@/locale/format";
 import { Button } from "@/ui/Button";
@@ -13,6 +14,7 @@ import { Input } from "@/ui/Input";
 import { OrderItems } from "@/ui/OrderItems";
 import { MenuIcon } from "@/menu/MenuIcons";
 import { Dialog } from "@/ui/Dialog";
+import { Confirmation } from "@/ui/Confirmation";
 import { staffGet, staffMutate, staffList, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
 import { CatalogPanel } from "./CatalogPanel";
@@ -111,6 +113,10 @@ export function AdminApp() {
   const [reviewFiltersOpen, setReviewFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminOrder | null>(null);
+  const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [orderDetailLoading, setOrderDetailLoading] = useState(false);
+  const loadedTabs = useRef<Set<Tab>>(new Set());
 
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -141,7 +147,8 @@ export function AdminApp() {
   const [orderTo, setOrderTo] = useState("");
 
   const loadTab = useCallback(async () => {
-    setLoading(true);
+    const first = !loadedTabs.current.has(tab);
+    if (first) setLoading(true);
     setError(null);
     try {
       if (tab === "dashboard") {
@@ -179,6 +186,7 @@ export function AdminApp() {
         const res = await staffGet<Record<string, unknown>>("admin/settings");
         setSettings(res.data);
       }
+      loadedTabs.current.add(tab);
     } catch (e) {
       const err = e as ApiError;
       setError(err.message || err.code);
@@ -270,15 +278,17 @@ export function AdminApp() {
   }
 
   async function openOrderDetail(id: number) {
-    setBusy(true);
+    setOrderDetail(null);
+    setOrderDetailLoading(true);
     try {
       const res = await staffGet<AdminOrder>(`admin/orders/${id}`);
       setOrderDetail(res.data);
     } catch (e) {
       const err = e as ApiError;
       pushToast(err.message || err.code, "danger");
+      setOrderDetail(null);
     } finally {
-      setBusy(false);
+      setOrderDetailLoading(false);
     }
   }
 
@@ -358,8 +368,8 @@ img{width:280px;height:280px}
   }
 
   async function changeOrderStatus(status: string) {
-    if (!orderDetail) return;
-    if (status === "cancelled" && !window.confirm(locale === "fa" ? "سفارش لغو شود؟" : "Cancel this order?")) return;
+    if (!orderDetail || busy) return;
+    if (status === "cancelled") { setCancelConfirm(true); return; }
     setBusy(true);
     try {
       const res = await staffMutate<AdminOrder>(`staff/orders/${orderDetail.id}/status`, "POST", { status, version: orderDetail.version });
@@ -371,8 +381,21 @@ img{width:280px;height:280px}
     } finally { setBusy(false); }
   }
 
+  async function confirmCancelOrder() {
+    if (!orderDetail || busy) return;
+    setBusy(true);
+    try {
+      const res = await staffMutate<AdminOrder>(`staff/orders/${orderDetail.id}/status`, "POST", { status: "cancelled", version: orderDetail.version });
+      setOrderDetail(res.data);
+      await loadTab();
+    } catch (e) {
+      pushToast((e as ApiError).message, "danger");
+      try { setOrderDetail((await staffGet<AdminOrder>(`admin/orders/${orderDetail.id}`)).data); } catch { setOrderDetail(null); }
+    } finally { setBusy(false); }
+  }
+
   async function deleteOrder(order: AdminOrder) {
-    if (!window.confirm(`سفارش ${order.public_code} حذف شود؟ اقلام، تسویه و اثر آن در آمار و تاریخچه حذف می‌شود. این کار برگشت‌پذیر نیست.`)) return;
+    if (busy) return;
     setBusy(true);
     try { await staffMutate(`admin/orders/${order.id}/delete`, "POST", { version: order.version }); setOrderDetail(null); await loadTab(); }
     catch (e) { pushToast((e as ApiError).message, "danger"); }
@@ -419,24 +442,57 @@ img{width:280px;height:280px}
 
   const nextOrderStatus = orderDetail ? ({ submitted: "accepted", accepted: "preparing", preparing: "served" } as Record<string, string>)[orderDetail.status] : undefined;
 
+  const tabIcon = (id: Tab) => {
+    if (id === "live") return "bell" as const;
+    if (id === "orders") return "orders" as const;
+    if (id === "catalog") return "menu" as const;
+    if (id === "tables") return "qr" as const;
+    if (id === "reviews") return "star" as const;
+    if (id === "settings") return "settings" as const;
+    return "coffee" as const;
+  };
+
   return (
-    <AppChrome compact
-      title={t("entryAdmin")}
-      subtitle={locale === "fa" ? "مدیریت سالن" : "Hall management"}
-    >
+    <AppChrome bare title={t("entryAdmin")}>
       <nav className="c24-admin-nav c24-ops-dock" aria-label="مدیریت کافه">
         {tabs.filter(item => allowed[item.id] && ["live", "orders", "catalog"].includes(item.id)).map(item => <button key={item.id} aria-current={tab === item.id ? "page" : undefined} onClick={() => { setTab(item.id); if (item.id === "live") window.dispatchEvent(new Event("c24-staff-live")); }}><MenuIcon name={item.id === "live" ? "bell" : item.id === "orders" ? "orders" : "menu"} /><span>{item.id === "live" ? "سالن زنده" : item.id === "orders" ? "سفارش‌ها" : item.fa}</span></button>)}
         <button onClick={() => setNavigationOpen(true)} aria-expanded={navigationOpen}><MenuIcon name="categories" /><span>بخش‌ها</span></button>
       </nav>
-      <Dialog open={navigationOpen} variant="sheet" title="مدیریت کافه" closeLabel={t("close")} onClose={() => setNavigationOpen(false)}><div id="c24-staff-actions" /><div className="c24-sheet-menu">{tabs.filter(item => allowed[item.id]).map(item => <Button key={item.id} variant={tab === item.id ? "primary" : "secondary"} onClick={() => { setTab(item.id); setNavigationOpen(false); }}>{item.fa}</Button>)}</div></Dialog>
+      <Dialog open={navigationOpen} variant="sheet" title="بخش‌ها" closeLabel={t("close")} onClose={() => setNavigationOpen(false)}>
+        <div id="c24-staff-actions" />
+        <div className="c24-sheet-menu" role="menu">
+          {tabs.filter(item => allowed[item.id]).map(item => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              className={`c24-sheet-row${tab === item.id ? " is-active" : ""}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => { setTab(item.id); setNavigationOpen(false); if (item.id === "live") window.dispatchEvent(new Event("c24-staff-live")); }}
+            >
+              <MenuIcon name={tabIcon(item.id)} />
+              <span>{item.fa}</span>
+            </button>
+          ))}
+          <div className="c24-sheet-row c24-sheet-row--install"><InstallButton role="management" className="c24-sheet-install" /></div>
+          {window.cafe24Bootstrap?.usersUrl ? (
+            <a className="c24-sheet-row" href={window.cafe24Bootstrap.usersUrl}>
+              <MenuIcon name="user" />
+              <span>{locale === "fa" ? "ویرایش حساب و دسترسی‌ها" : "Edit account & permissions"}</span>
+            </a>
+          ) : null}
+          {window.cafe24Bootstrap?.logoutUrl ? (
+            <a className="c24-sheet-row" href={window.cafe24Bootstrap.logoutUrl}>
+              <MenuIcon name="logout" />
+              <span>{locale === "fa" ? "خروج" : "Sign out"}</span>
+            </a>
+          ) : null}
+        </div>
+      </Dialog>
 
-      <div className="c24-row">
-        {window.cafe24Bootstrap?.usersUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.usersUrl}>{locale === "fa" ? "گارسون‌ها و دسترسی‌ها (ویرایش حساب)" : "Waiters & permissions (edit account)"}</a>}
-        {window.cafe24Bootstrap?.logoutUrl && <a className="c24-linkish" href={window.cafe24Bootstrap.logoutUrl}>{locale === "fa" ? "خروج" : "Sign out"}</a>}
-      </div>
       {allowed.live && <div hidden={tab !== "live"}><StaffApp embedded /></div>}
       {!Object.values(allowed).some(Boolean) && <p role="status">{locale === "fa" ? "دسترسی بخش‌های کافه برای این حساب غیرفعال است؛ با مدیر تماس بگیرید." : "Cafe access is disabled for this account. Contact the administrator."}</p>}
-      {loading ? <Skeleton lines={5} block /> : null}
+      {loading && tab !== "live" ? <div role="status" aria-busy="true"><span className="c24-sr-only">در حال بارگذاری</span><Skeleton lines={5} block /></div> : null}
       {error ? (
         <ErrorState
           title={t("errorTitle")}
@@ -558,54 +614,65 @@ img{width:280px;height:280px}
             />
           </div>
 <Button onClick={() => setOrderFiltersOpen(false)}>نمایش نتایج</Button></Dialog>
-          {orders.length === 0 ? (
+          {loading && !orders.length ? <div role="status" aria-busy="true"><Skeleton lines={4} block /></div> : null}
+          {!loading && orders.length === 0 ? (
             <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
-          ) : (
+          ) : orders.length ? (
+            <div className="c24-table-scroll">
             <table className="c24-table">
               <thead>
                 <tr>
-                  <th>{locale === "fa" ? "کد" : "Code"}</th>
+                  <th>جزئیات</th>
                   <th>{locale === "fa" ? "میز" : "Table"}</th>
                   <th>{locale === "fa" ? "وضعیت" : "Status"}</th>
-                  <th>تسویه</th><th>تاریخ</th><th>{locale === "fa" ? "مبلغ" : "Total"}</th>
-                  <th />
+                  <th>تسویه</th>
+                  <th>تاریخ</th>
+                  <th>{locale === "fa" ? "مبلغ" : "Total"}</th>
+                  <th>اقدام</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id}>
                     <td>
-                      <button type="button" className="c24-linkish" onClick={() => void openOrderDetail(o.id)}>
-                        {o.public_code}
-                      </button>
+                      <Button className="c24-action-compact" variant="secondary" onClick={() => void openOrderDetail(o.id)}>
+                        <span>جزئیات</span>
+                        <MenuIcon name="eye" />
+                      </Button>
                     </td>
                     <td>{orderTableLabel(o)}</td>
+                    <td>{stateLabel(locale, o.status)}</td>
+                    <td>{stateLabel(locale, o.payment_status)}</td>
+                    <td>{o.created_at && formatDateTime(locale, new Date(o.created_at))}</td>
+                    <td>{formatPriceToman(locale, o.total_toman)}</td>
                     <td>
-                      {stateLabel(locale, o.status)}
-                    </td>
-                    <td>{stateLabel(locale, o.payment_status)}</td><td>{o.created_at && formatDateTime(locale, new Date(o.created_at))}</td><td>{formatPriceToman(locale, o.total_toman)}</td>
-                    <td className="c24-row">
-                      {window.cafe24Bootstrap?.canDeleteOrders && <Button variant="danger" loading={busy} onClick={() => void deleteOrder(o)}>حذف سفارش</Button>}
-                      <Button variant="secondary" onClick={() => void openOrderDetail(o.id)}>
-                        {locale === "fa" ? "جزئیات" : "Detail"}
-                      </Button>
-                      {can("c24_settle_orders") && o.status !== "cancelled" && o.payment_status === "unpaid" ? (
-                        <Button
-                          loading={busy}
-                          onClick={() => {
-                            setSettleMethod("cash");
-                            setSettleTarget(o);
-                          }}
-                        >
-                          {locale === "fa" ? "تسویه" : "Settle"}
-                        </Button>
-                      ) : null}
+                      <div className="c24-table-actions">
+                        {window.cafe24Bootstrap?.canDeleteOrders ? (
+                          <button type="button" className="c24-icon-action c24-icon-action--danger" aria-label={`حذف سفارش ${o.public_code}`} disabled={busy} onClick={() => setDeleteTarget(o)}>
+                            <MenuIcon name="trash" />
+                          </button>
+                        ) : null}
+                        {can("c24_settle_orders") && o.status !== "cancelled" && o.payment_status === "unpaid" ? (
+                          <Button
+                            className="c24-action-compact"
+                            loading={busy}
+                            onClick={() => {
+                              setSettleMethod("cash");
+                              setSettleTarget(o);
+                            }}
+                          >
+                            <span>تسویه</span>
+                            <MenuIcon name="settle" />
+                          </Button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
+            </div>
+          ) : null}
           <div className="c24-row">
             <Button
               variant="secondary"
@@ -768,46 +835,79 @@ img{width:280px;height:280px}
         ) : null}
       </Dialog>
 
+      <Confirmation
+        open={!!deleteTarget}
+        variant="sheet"
+        title="حذف سفارش"
+        body="آیا از حذف این سفارش مطمئنید؟"
+        confirmLabel="حذف"
+        cancelLabel="انصراف"
+        closeLabel={t("close")}
+        onConfirm={() => { if (deleteTarget) void deleteOrder(deleteTarget); }}
+        onClose={() => setDeleteTarget(null)}
+      />
+      <Confirmation
+        open={cancelConfirm}
+        variant="sheet"
+        title="لغو سفارش"
+        body="آیا می‌خواهید سفارش را لغو کنید؟"
+        confirmLabel="لغو سفارش"
+        cancelLabel="انصراف"
+        closeLabel={t("close")}
+        onConfirm={() => { void confirmCancelOrder(); }}
+        onClose={() => setCancelConfirm(false)}
+      />
+
       <Dialog
-        open={Boolean(orderDetail)}
+        open={Boolean(orderDetail) || orderDetailLoading}
         title={
           orderDetail
-            ? `${orderDetail.public_code} · ${orderTableLabel(orderDetail)}`
+            ? `سفارش ${orderDetail.public_code}`
             : locale === "fa"
               ? "جزئیات سفارش"
               : "Order detail"
         }
         closeLabel={t("close")}
-        onClose={() => setOrderDetail(null)}
+        onClose={() => { if (!busy) { setOrderDetail(null); setOrderDetailLoading(false); } }}
         variant="sheet"
         actions={
           orderDetail ? <>
-          {can("c24_update_orders") && nextOrderStatus && <Button loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}>{stateLabel(locale, nextOrderStatus)}</Button>}
-          {can("c24_update_orders") && ["submitted", "accepted", "preparing"].includes(orderDetail.status) && <Button variant="danger" loading={busy} onClick={() => void changeOrderStatus("cancelled")}>{locale === "fa" ? "لغو سفارش" : "Cancel order"}</Button>}
-          {can("c24_settle_orders") && orderDetail.status !== "cancelled" && orderDetail.payment_status === "unpaid" ? (
-            <Button
-              onClick={() => {
-                setSettleMethod("cash");
-                setSettleTarget(orderDetail);
-              }}
-            >
-              {locale === "fa" ? "تسویه" : "Settle"}
-            </Button>
-          ) : null}</> : null
+          <div className="c24-order-actions__primary">
+            {can("c24_update_orders") && nextOrderStatus && <Button className="c24-action-compact" loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}><span>{stateLabel(locale, nextOrderStatus)}</span><MenuIcon name="check" /></Button>}
+            {can("c24_settle_orders") && orderDetail.status !== "cancelled" && orderDetail.payment_status === "unpaid" ? (
+              <Button
+                className="c24-action-compact"
+                variant="secondary"
+                onClick={() => {
+                  setSettleMethod("cash");
+                  setSettleTarget(orderDetail);
+                }}
+              >
+                <span>تسویه شده</span>
+                <MenuIcon name="settle" />
+              </Button>
+            ) : null}
+          </div>
+          {can("c24_update_orders") && ["submitted", "accepted", "preparing"].includes(orderDetail.status) && (
+            <button type="button" className="c24-icon-action" aria-label="لغو سفارش" disabled={busy} onClick={() => void changeOrderStatus("cancelled")}>
+              <MenuIcon name="close" />
+            </button>
+          )}
+          </> : null
         }
       >
+        {orderDetailLoading && !orderDetail ? <div role="status" aria-busy="true"><Skeleton lines={5} block /></div> : null}
         {orderDetail ? (
-          <div className="c24-stack">
-            <p className="c24-muted">
-              {stateLabel(locale, orderDetail.status)} / {stateLabel(locale, orderDetail.payment_status)} ·{" "}
-              {formatPriceToman(locale, orderDetail.total_toman)}
-              {orderDetail.created_at
-                ? ` · ${formatDateTime(locale, new Date(orderDetail.created_at))}`
-                : ""}
-            </p>
+          <div className="c24-stack c24-order-detail-sheet">
+            <p><strong>کد سفارش:</strong> {orderDetail.public_code}</p>
+            <p><strong>میز:</strong> {orderTableLabel(orderDetail)}</p>
+            <p><strong>وضعیت:</strong> {stateLabel(locale, orderDetail.status)}</p>
+            <p><strong>پرداخت:</strong> {stateLabel(locale, orderDetail.payment_status)}</p>
+            {orderDetail.created_at ? <p><strong>زمان:</strong> {formatDateTime(locale, new Date(orderDetail.created_at))}</p> : null}
+            <p><strong>جمع:</strong> {formatPriceToman(locale, orderDetail.total_toman)}</p>
             {orderDetail.note ? (
               <p>
-                {locale === "fa" ? "یادداشت:" : "Note:"} {orderDetail.note}
+                <strong>{locale === "fa" ? "یادداشت سفارش:" : "Note:"}</strong> {orderDetail.note}
               </p>
             ) : null}
             <OrderItems items={orderDetail.items ?? []} />

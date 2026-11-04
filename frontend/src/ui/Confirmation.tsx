@@ -11,6 +11,8 @@ type Props = {
   closeLabel: string;
   onConfirm: () => void;
   onClose: () => void;
+  variant?: "dialog" | "sheet";
+  confirmTone?: "danger" | "primary";
   returnFocusRef?: RefObject<HTMLElement | null> | undefined;
 };
 
@@ -23,6 +25,8 @@ export function Confirmation({
   closeLabel,
   onConfirm,
   onClose,
+  variant = "dialog",
+  confirmTone = "danger",
   returnFocusRef,
 }: Props) {
   return (
@@ -31,6 +35,7 @@ export function Confirmation({
       title={title}
       closeLabel={closeLabel}
       onClose={onClose}
+      variant={variant}
       returnFocusRef={returnFocusRef}
       actions={
         <>
@@ -38,7 +43,7 @@ export function Confirmation({
             {cancelLabel}
           </Button>
           <Button
-            variant="danger"
+            variant={confirmTone === "danger" ? "danger" : "primary"}
             onClick={() => {
               onConfirm();
               onClose();

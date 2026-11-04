@@ -13,12 +13,18 @@
 .c24-skip-link:focus { transform: translateY(0); }
 
 .c24-brand-lockup { display:flex; align-items:center; gap:14px; min-width:0; }
-.c24-brand-logo { width:64px; height:64px; border-radius:50%; object-fit:contain; flex-shrink:0; }
+.c24-brand-logo { width:64px; height:64px; border-radius:50%; object-fit:contain; flex-shrink:0; background:white; padding:4px; }
 @media(max-width:480px) { .c24-brand-logo { width:48px; height:48px; } }
 
-.c24-app__header { width:min(100%,1200px); margin-inline:auto; background:var(--color-primary); color:var(--color-on-primary); padding:20px 24px; border-radius:26px; }
-.c24-app__header .c24-app__brand { color:var(--color-on-primary); }
+.c24-app__header { width:min(100%,1200px); margin-inline:auto; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--color-primary); color:var(--color-on-primary); padding:20px 24px; border-radius:26px; }
+.c24-app__header .c24-app__brand { color:var(--color-on-primary); margin:0; }
 .c24-app__header .c24-muted { color:var(--color-on-primary); margin:4px 0 0; }
-.c24-brand-logo { background:white; padding:4px; }
 .c24-header-caption { font-size:12px; padding:8px 12px; border-radius:24px; background:#ffffff16; }
-@media(max-width:480px) { .c24-app__header { padding:14px; gap:8px; } .c24-header-caption { display:none; } .c24-app__brand { font-size:22px; } }
+.c24-app__header--compact { padding:10px 14px; border-radius:18px; margin-bottom:12px; }
+.c24-app__header--compact .c24-brand-lockup { gap:10px; }
+.c24-app__header--compact .c24-brand-logo { width:36px; height:36px; }
+.c24-app__header--compact .c24-app__brand { font-size:16px; font-weight:700; line-height:1.2; }
+.c24-install-icon { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:12px; background:#ffffff22; color:inherit; cursor:pointer; flex-shrink:0; }
+.c24-install-icon:focus-visible { outline:2px solid #81583e; outline-offset:2px; }
+.c24-app--bare .c24-app__main { padding-top:8px; }
+@media(max-width:480px) { .c24-app__header { padding:14px; gap:8px; } .c24-header-caption { display:none; } .c24-app__brand { font-size:22px; } .c24-app__header--compact .c24-app__brand { font-size:15px; } }

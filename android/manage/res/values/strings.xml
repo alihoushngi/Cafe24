@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">مدیریت کافه ۲۴</string>
+  <string name="launch_path">/staff/</string>
+  <string name="offline">اتصال برقرار نشد؛ اینترنت را بررسی کنید، سپس تازه‌سازی را بزنید.</string>
+  <string name="refresh">تازه‌سازی</string>
+  <string name="no_browser">مرورگر در دسترس نیست</string>
+</resources>

@@ -4,6 +4,7 @@ interface Cafe24Bootstrap {
 	userId?: number;
   canDeleteOrders?: boolean;
   androidApkUrl?: string;
+  androidManageApkUrl?: string;
   restUrl: string;
   nonce: string;
   locale: "fa" | "en";

@@ -11,6 +11,14 @@ const paths = {
   check: <path d="m5 12 4 4L19 6" />,
   clock: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2M9 2h6M12 2v3M18 6l2-2" /></>,
   trash: <><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></>,
+  eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
+  download: <><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+  logout: <><path d="M10 17l5-5-5-5M15 12H3M13 21h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-5" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  settle: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M8 14h4" /></>,
+  qr: <><path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 3h2v3h-2zm3-3h3v2h-3zm0 4h3v2h-3z" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
 } as const;
 export function MenuIcon({ name, ...props }: SVGProps<SVGSVGElement> & { name: keyof typeof paths }) {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>;
