@@ -1,4 +1,4 @@
-/* Operational panels share Cafe24's typography, coral headers and colorful operational surfaces. */
+/* Operational panels share Cafe24's typography, navy headers and colorful operational surfaces. */
 .c24-app:has(.c24-panel-nav) { max-width:1440px; margin:auto; }
 .c24-panel-nav { padding:12px; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface); }
 .c24-panel-nav .c24-btn { flex:0 1 auto; min-height:44px; font-size:12px; padding:7px 12px; }
@@ -32,18 +32,18 @@
   .c24-mobile-nav { display:block; width:100%; }
 }
 
-.c24-table-identity { display:block; font-size:24px!important; color:#542d1d; line-height:1.6; }
+.c24-table-identity { display:block; font-size:24px!important; color:var(--color-accent-text); line-height:1.6; }
 .c24-order-code { color:var(--color-text-muted); display:block; font-size:12px; }
 #c24-live-calls,#c24-live-orders { padding:20px; border:1px solid var(--color-border); border-radius:24px; background:#fff; }
 #c24-live-calls { border-top:5px solid var(--color-primary); }
 #c24-live-orders { border-top:5px solid var(--color-lime); }
-#c24-live-calls .c24-cart-row { background:#fff3eb; border-color:#efc4ac; }
+#c24-live-calls .c24-cart-row { background:#edf2fa; border-color:#c1cede; }
 #c24-live-orders .c24-cart-row { background:#f8fbed; }
 .c24-category-image-editor { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; background:#f5f3ed; border-radius:18px; }
 .c24-category-image-editor img { width:96px; height:96px; object-fit:contain; }
 .c24-media-preview img { object-fit:contain; background:#f6f5f3; }
 .c24-panel-nav { box-shadow:0 4px 20px #462a1908; }
-.c24-filter-bar { background:#fff8ee; }
+.c24-filter-bar { background:#f1f5fa; }
 
 .c24-staff-links { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; }
 .c24-staff-links:empty { display:none; }
@@ -56,7 +56,7 @@
 @media(max-width:600px) { #c24-live-calls,#c24-live-orders { padding:14px; } .c24-live-grid .c24-empty { padding:12px; } .c24-app:has(.c24-staff-toolbar) .c24-app__header { margin-bottom:12px; } }
 
 .c24-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
-.c24-metrics p { margin:0; padding:20px; border-radius:20px; background:#ffe2d5; font-size:22px!important; font-weight:700; }
+.c24-metrics p { margin:0; padding:20px; border-radius:20px; background:#edf2fa; font-size:22px!important; font-weight:700; }
 .c24-metrics strong { display:block; font-size:12px; font-weight:500; margin-bottom:10px; }
 .c24-metrics p:nth-child(2) { background:#e2efbc; }
 .c24-metrics p:nth-child(3) { background:#fbedbe; }
@@ -69,7 +69,7 @@
 .c24-editor-grid fieldset { display:flex; flex-wrap:wrap; gap:12px; border:1px solid var(--color-border); border-radius:14px; padding:16px; }
 .c24-editor-grid fieldset .c24-row { min-width:140px; }
 .c24-staff-products { max-height:480px; overflow:auto; padding:4px; overscroll-behavior:contain; }
-.c24-staff-products .c24-cart-row:nth-child(3n+1) { background:#fff1e8; }
+.c24-staff-products .c24-cart-row:nth-child(3n+1) { background:#edf2fa; }
 .c24-staff-products .c24-cart-row:nth-child(3n+2) { background:#f1f7e2; }
 .c24-staff-products .c24-cart-row:nth-child(3n) { background:#f6f0fc; }
 .c24-staff-products p { color:var(--color-price); font-weight:700; }

@@ -16,8 +16,9 @@
 .c24-brand-logo { width:64px; height:64px; border-radius:50%; object-fit:contain; flex-shrink:0; }
 @media(max-width:480px) { .c24-brand-logo { width:48px; height:48px; } }
 
-.c24-app__header { width:min(100%,1200px); margin-inline:auto; background:var(--color-primary); color:#442416; padding:20px 24px; border-radius:26px; }
-.c24-app__header .c24-muted { color:#60311f; margin:4px 0 0; }
+.c24-app__header { width:min(100%,1200px); margin-inline:auto; background:var(--color-primary); color:var(--color-on-primary); padding:20px 24px; border-radius:26px; }
+.c24-app__header .c24-app__brand { color:var(--color-on-primary); }
+.c24-app__header .c24-muted { color:var(--color-on-primary); margin:4px 0 0; }
 .c24-brand-logo { background:white; padding:4px; }
-.c24-header-caption { font-size:12px; padding:8px 12px; border-radius:24px; background:#ffffff70; }
+.c24-header-caption { font-size:12px; padding:8px 12px; border-radius:24px; background:#ffffff16; }
 @media(max-width:480px) { .c24-app__header { padding:14px; gap:8px; } .c24-header-caption { display:none; } .c24-app__brand { font-size:22px; } }

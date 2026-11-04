@@ -46,6 +46,7 @@ dialog.c24-dialog,
 #cafe24-admin-root a:not(.c24-btn) { color:inherit; }
 #cafe24-admin-root p { font-size:inherit; }
 #cafe24-admin-root h1,#cafe24-admin-root h2,#cafe24-admin-root h3 { color:var(--color-text); }
+#cafe24-admin-root .c24-app__brand { color:var(--color-on-primary); }
 @media(max-width:600px){ #cafe24-admin-root { padding:12px; } }
 
 #cafe24-admin-root .c24-input,

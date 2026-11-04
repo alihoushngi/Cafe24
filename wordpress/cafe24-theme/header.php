@@ -17,7 +17,7 @@ $cafe24_html_dir  = 'fa' === $cafe24_html_lang ? 'rtl' : 'ltr';
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="referrer" content="no-referrer">
-	<meta name="theme-color" content="#fa9a76">
+	<meta name="theme-color" content="#172b4d">
 	<script>document.documentElement.dataset.theme = "light";</script>
 	<?php wp_head(); ?>
 </head>
