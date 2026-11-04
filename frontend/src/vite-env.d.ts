@@ -14,6 +14,7 @@ interface Cafe24Bootstrap {
   entry: "menu" | "staff" | "admin" | "ui-lab";
   capabilities?: string[];
   usersUrl?: string;
+  profileUrl?: string;
   adminUrl?: string;
   logoUrl?: string;
   logoutUrl?: string;

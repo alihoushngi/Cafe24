@@ -49,6 +49,7 @@ type OrderDetail = FeedOrder & {
   items: OrderItem[];
   events: Array<{ id: number; type: string; from_state: string | null; to_state: string | null; created_at: string }>;
   note?: string | null;
+  settlement?: { method: string; amount_toman: number; settled_at: string } | null;
 };
 
 type FeedCall = {
@@ -361,14 +362,14 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
           <div className="c24-order-actions__primary">
             {live && can("c24_update_orders") && next ? (
               <Button className="c24-action-compact" loading={busyId === id} disabled={busyId !== null && busyId !== id} onClick={() => void advanceOrder(o)}>
-                <span>{stateLabel(locale, next)}</span>
                 <MenuIcon name="check" />
+                <span>{stateLabel(locale, next)}</span>
               </Button>
             ) : null}
             {can("c24_settle_orders") && o.payment_status === "unpaid" && o.status !== "cancelled" ? (
               <Button className="c24-action-compact" variant="secondary" disabled={busyId !== null && busyId !== id} onClick={() => { setSettleTarget(o); setSettleMethod("cash"); }}>
-                <span>تسویه شده</span>
                 <MenuIcon name="settle" />
+                <span>تسویه شده</span>
               </Button>
             ) : null}
           </div>
@@ -385,8 +386,8 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
             ) : null}
           </div>
           <Button className="c24-action-details" variant="secondary" onClick={() => void openDetail(id)}>
-            <span>جزئیات</span>
             <MenuIcon name="eye" />
+            <span>جزئیات</span>
           </Button>
         </div>
       </li>
@@ -394,24 +395,26 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
   }
 
   const toolbar = (
-    <nav onClick={() => { if (embedded) window.dispatchEvent(new Event("c24-show-live")); }} className="c24-panel-nav c24-staff-toolbar" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
-        {can("c24_update_orders") && can("c24_view_orders") && <Button variant={tab === "create" ? "primary" : "secondary"} onClick={() => setTab("create")}>
-          {locale === "fa" ? "ثبت سفارش میز" : "New table order"}
-        </Button>}
-        <Button variant={tab === "live" ? "primary" : "secondary"} onClick={() => setTab("live")}>
-          {locale === "fa" ? "زنده" : "Live"}
-        </Button>
-        {can("c24_view_orders") && <Button
-          variant={tab === "history" ? "primary" : "secondary"}
-          onClick={() => setTab("history")}
-        >
-          {locale === "fa" ? "تاریخچه" : "History"}
-        </Button>}
-        <Button variant="ghost" onClick={() => void loadSnapshot({ quiet: false })}>
-          {t("retry")}
-        </Button>
-        <Button
-          variant="secondary"
+    <nav onClick={() => { if (embedded) window.dispatchEvent(new Event("c24-show-live")); }} className="c24-staff-toolbar" aria-label={locale === "fa" ? "بخش‌ها" : "Sections"}>
+        {can("c24_update_orders") && can("c24_view_orders") && (
+          <button type="button" className={`c24-sheet-row${tab === "create" ? " is-active" : ""}`} onClick={() => setTab("create")}>
+            <MenuIcon name="orders" /><span>{locale === "fa" ? "ثبت سفارش میز" : "New table order"}</span>
+          </button>
+        )}
+        <button type="button" className={`c24-sheet-row${tab === "live" ? " is-active" : ""}`} onClick={() => setTab("live")}>
+          <MenuIcon name="bell" /><span>{locale === "fa" ? "زنده" : "Live"}</span>
+        </button>
+        {can("c24_view_orders") && (
+          <button type="button" className={`c24-sheet-row${tab === "history" ? " is-active" : ""}`} onClick={() => setTab("history")}>
+            <MenuIcon name="clock" /><span>{locale === "fa" ? "تاریخچه" : "History"}</span>
+          </button>
+        )}
+        <button type="button" className="c24-sheet-row" onClick={() => void loadSnapshot({ quiet: false })}>
+          <MenuIcon name="arrow" /><span>{t("retry")}</span>
+        </button>
+        <button
+          type="button"
+          className="c24-sheet-row"
           onClick={() => {
             void (async () => {
               const result = await subscribeStaffPush();
@@ -432,8 +435,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
             })();
           }}
         >
-          {pushState === "subscribed" ? (locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled") : (locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications")}
-        </Button>
+          <MenuIcon name="bell" />
+          <span>{pushState === "subscribed" ? (locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled") : (locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications")}</span>
+        </button>
       </nav>
   );
 
@@ -476,6 +480,13 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
             <p><strong>میز:</strong> {tableLabel(detail)}</p>
             <p><strong>وضعیت:</strong> {stateLabel(locale, detail.status)}</p>
             <p><strong>پرداخت:</strong> {stateLabel(locale, detail.payment_status)}</p>
+            {detail.settlement ? (
+              <>
+                <p><strong>{locale === "fa" ? "روش تسویه:" : "Settlement method:"}</strong> {stateLabel(locale, detail.settlement.method)}</p>
+                <p><strong>{locale === "fa" ? "مبلغ تسویه:" : "Settlement amount:"}</strong> {formatPriceToman(locale, detail.settlement.amount_toman)}</p>
+                <p><strong>{locale === "fa" ? "زمان تسویه:" : "Settled at:"}</strong> {formatDateTime(locale, new Date(detail.settlement.settled_at))}</p>
+              </>
+            ) : null}
             {detail.created_at ? <p><strong>زمان:</strong> {formatDateTime(locale, new Date(detail.created_at))}</p> : null}
             <p><strong>جمع:</strong> {formatPriceToman(locale, Number(detail.total_toman) || 0)}</p>
             {detail.note ? <p><strong>یادداشت سفارش:</strong> {detail.note}</p> : null}

@@ -59,6 +59,11 @@ type AdminOrder = {
     to_state: string | null;
     created_at: string;
   }>;
+  settlement?: {
+    method: string;
+    amount_toman: number;
+    settled_at: string;
+  } | null;
 };
 
 function escapeHtml(value: string): string {
@@ -474,11 +479,16 @@ img{width:280px;height:280px}
               <span>{item.fa}</span>
             </button>
           ))}
-          <div className="c24-sheet-row c24-sheet-row--install"><InstallButton role="management" className="c24-sheet-install" /></div>
+          <InstallButton role="management" sheetRow />
           {window.cafe24Bootstrap?.usersUrl ? (
             <a className="c24-sheet-row" href={window.cafe24Bootstrap.usersUrl}>
               <MenuIcon name="user" />
               <span>{locale === "fa" ? "ویرایش حساب و دسترسی‌ها" : "Edit account & permissions"}</span>
+            </a>
+          ) : window.cafe24Bootstrap?.profileUrl ? (
+            <a className="c24-sheet-row" href={window.cafe24Bootstrap.profileUrl}>
+              <MenuIcon name="user" />
+              <span>{locale === "fa" ? "ویرایش حساب" : "Edit account"}</span>
             </a>
           ) : null}
           {window.cafe24Bootstrap?.logoutUrl ? (
@@ -636,8 +646,8 @@ img{width:280px;height:280px}
                   <tr key={o.id}>
                     <td>
                       <Button className="c24-action-compact" variant="secondary" onClick={() => void openOrderDetail(o.id)}>
-                        <span>جزئیات</span>
                         <MenuIcon name="eye" />
+                        <span>جزئیات</span>
                       </Button>
                     </td>
                     <td>{orderTableLabel(o)}</td>
@@ -661,8 +671,8 @@ img{width:280px;height:280px}
                               setSettleTarget(o);
                             }}
                           >
-                            <span>تسویه</span>
                             <MenuIcon name="settle" />
+                            <span>تسویه</span>
                           </Button>
                         ) : null}
                       </div>
@@ -873,7 +883,7 @@ img{width:280px;height:280px}
         actions={
           orderDetail ? <>
           <div className="c24-order-actions__primary">
-            {can("c24_update_orders") && nextOrderStatus && <Button className="c24-action-compact" loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}><span>{stateLabel(locale, nextOrderStatus)}</span><MenuIcon name="check" /></Button>}
+            {can("c24_update_orders") && nextOrderStatus && <Button className="c24-action-compact" loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}><MenuIcon name="check" /><span>{stateLabel(locale, nextOrderStatus)}</span></Button>}
             {can("c24_settle_orders") && orderDetail.status !== "cancelled" && orderDetail.payment_status === "unpaid" ? (
               <Button
                 className="c24-action-compact"
@@ -883,8 +893,8 @@ img{width:280px;height:280px}
                   setSettleTarget(orderDetail);
                 }}
               >
-                <span>تسویه شده</span>
                 <MenuIcon name="settle" />
+                <span>تسویه شده</span>
               </Button>
             ) : null}
           </div>
@@ -903,6 +913,13 @@ img{width:280px;height:280px}
             <p><strong>میز:</strong> {orderTableLabel(orderDetail)}</p>
             <p><strong>وضعیت:</strong> {stateLabel(locale, orderDetail.status)}</p>
             <p><strong>پرداخت:</strong> {stateLabel(locale, orderDetail.payment_status)}</p>
+            {orderDetail.settlement ? (
+              <>
+                <p><strong>{locale === "fa" ? "روش تسویه:" : "Settlement method:"}</strong> {stateLabel(locale, orderDetail.settlement.method)}</p>
+                <p><strong>{locale === "fa" ? "مبلغ تسویه:" : "Settlement amount:"}</strong> {formatPriceToman(locale, orderDetail.settlement.amount_toman)}</p>
+                <p><strong>{locale === "fa" ? "زمان تسویه:" : "Settled at:"}</strong> {formatDateTime(locale, new Date(orderDetail.settlement.settled_at))}</p>
+              </>
+            ) : null}
             {orderDetail.created_at ? <p><strong>زمان:</strong> {formatDateTime(locale, new Date(orderDetail.created_at))}</p> : null}
             <p><strong>جمع:</strong> {formatPriceToman(locale, orderDetail.total_toman)}</p>
             {orderDetail.note ? (

@@ -8,6 +8,7 @@ import { menuCategories } from "@/menu/menuFeed";
 import type { PublicCategory } from "@/types/catalog";
 import "@/menu/menu.css";
 import { Input } from "@/ui/Input";
+import { Skeleton } from "@/ui/Skeleton";
 import type { PublicProduct } from "@/types/catalog";
 
 type Line = { product_id: number; quantity: number; expected_unit_price_toman: number; name: string; note: string };
@@ -35,7 +36,9 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   const [success, setSuccess] = useState("");
 
   async function load() {
-    setLoading(true); setError("");
+    const soft = products.length > 0;
+    if (!soft) setLoading(true);
+    setError("");
     try {
       const [ts, first, cats] = await Promise.all([staffGet<Table[]>("staff/order-tables"), fetchProducts(new URLSearchParams({ per_page: "100" })), fetchCategories()]);
       setCategories(menuCategories(cats.data, null));
@@ -95,7 +98,7 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     {success && <p role="status" className="c24-lab-note">{success}</p>}
     {error && <p role="alert">{error}</p>}
     {pending && <p role="status">{fa ? "یک سفارش در انتظار تأیید است. برای جلوگیری از سفارش تکراری، ابتدا ثبت همین سفارش را پیگیری کنید." : "An order is awaiting confirmation. Retry this order before starting another."}</p>}
-    <Button variant="ghost" disabled={busy} onClick={() => void load()}>{fa ? "تازه‌سازی میزها و منو" : "Refresh tables and menu"}</Button>
+    <Button variant="ghost" disabled={busy || (loading && !products.length)} onClick={() => void load()}>{fa ? "تازه‌سازی میزها و منو" : "Refresh tables and menu"}</Button>
     <label className="c24-field"><span className="c24-field__label">{fa ? "میز سفارش" : "Order table"}</span>
       <select className="c24-input" value={tableId} disabled={busy || !!pending} onChange={e => setTableId(e.target.value)}>
         <option value="">{fa ? "میز را انتخاب کنید" : "Choose a table"}</option>
@@ -104,11 +107,15 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     </label>
     {!loading && !tables.length && <p>{fa ? "میز فعالی وجود ندارد." : "No active tables."}</p>}
     <Input type="search" label={fa ? "جست‌وجوی منو" : "Search menu"} value={search} onChange={e => setSearch(e.target.value)} />
-    {loading ? <p role="status">{fa ? "در حال دریافت منو…" : "Loading menu…"}</p> : !visible.length ? <p>{fa ? "محصولی پیدا نشد." : "No products found."}</p> :
-      <div className="c24-customer c24-staff-menu">{categories.map(category => {
+    {loading && !products.length ? <div role="status" aria-busy="true"><span className="c24-sr-only">{fa ? "در حال دریافت منو" : "Loading menu"}</span><Skeleton lines={4} block /></div> : null}
+    {!loading && !products.length ? <p>{fa ? "محصولی پیدا نشد." : "No products found."}</p> : null}
+    {products.length && !visible.length ? <p>{fa ? "محصولی پیدا نشد." : "No products found."}</p> : null}
+    {visible.length ? (
+      <div className="c24-customer c24-staff-menu" aria-busy={loading || undefined}>{categories.map(category => {
         const items = visible.filter(p => (categories.find(c => c.id === p.primary_category_id && p.categories.includes(c.id)) || categories.find(c => p.categories.includes(c.id)))?.id === category.id);
         return items.length ? <section key={category.id} className="c24-menu-group"><h3>{category.name_fa}</h3><ul className="c24-product-grid">{items.map(p => <li key={p.id}><ProductCard product={p}><Button className="c24-card-add" disabled={!p.available || !tableId || busy || !!pending || (lines.length >= 50 && !lines.some(l => l.product_id === p.id))} onClick={() => add(p)}>{p.available ? `افزودن (${lines.filter(l => l.product_id === p.id).reduce((n,l) => n + l.quantity, 0).toLocaleString("fa-IR")})` : "ناموجود"}</Button></ProductCard></li>)}</ul></section> : null;
-      })}</div>}
+      })}</div>
+    ) : null}
     <h3 className="c24-section-title">{fa ? "فهرست سفارش" : "Order summary"}</h3>
     <ul className="c24-cart-list">{lines.map(l => <li key={l.product_id} className="c24-stack c24-lab-note">
       <strong>{l.name}</strong>

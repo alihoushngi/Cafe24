@@ -11,6 +11,7 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const loader = useRef<() => Promise<void>>();
+  const feedKey = useRef<string | null>(null);
   const loadMore = useCallback(() => { void loader.current?.(); }, []);
 
   useEffect(() => {
@@ -19,11 +20,24 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
     let list: PublicCategory[] | null = null;
     let cursor = { category: 0, page: 1 };
     let initial = true;
-    setGroups([]); setLoading(true); setLoadingMore(false); setError(false); setHasMore(true);
+    const nextKey = `${category}|${search}`;
+    const soft = feedKey.current !== null && nextKey === feedKey.current;
+    feedKey.current = nextKey;
+    if (!soft) {
+      setGroups([]);
+      setLoading(true);
+    }
+    setLoadingMore(false);
+    setError(false);
+    setHasMore(true);
     const load = async () => {
       if (busy || !active || (list && cursor.category >= list.length)) return;
       busy = true;
-      if (initial) setLoading(true); else setLoadingMore(true);
+      if (initial) {
+        if (!soft) setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
       setError(false);
       try {
         if (!list) {
@@ -37,6 +51,7 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
         cursor = result.next;
         const group = result.group;
         if (group) setGroups(previous => {
+          if (initial && soft) return [group];
           const existing = previous.find(g => g.category.id === group.category.id);
           if (!existing) return [...previous, group];
           const ids = new Set(existing.products.map(p => p.id));

@@ -80,9 +80,6 @@ export function ReportsPanel({ tables }: Props) {
     } catch (e) {
       const err = e as ApiError;
       setError(err.message || err.code);
-      setSummary(null);
-      setProducts(null);
-      setHourly([]);
     } finally {
       setLoading(false);
     }
@@ -173,17 +170,18 @@ export function ReportsPanel({ tables }: Props) {
         </Button>
       </div>
 
-      {loading ? <Skeleton lines={6} block /> : null}
-      {error ? (
+      {loading && !summary ? <div role="status" aria-busy="true"><Skeleton lines={6} block /></div> : null}
+      {error && !summary ? (
         <ErrorState
           title={t("errorTitle")}
           body={error}
           action={<Button onClick={() => void load()}>{t("retry")}</Button>}
         />
       ) : null}
+      {error && summary ? <p className="c24-lab-note" role="status">{error}</p> : null}
 
-      {!loading && !error && summary ? (
-        <div className="c24-metrics" role="group" aria-label={locale === "fa" ? "شاخص‌ها" : "KPIs"}>
+      {summary ? (
+        <div className="c24-metrics" role="group" aria-label={locale === "fa" ? "شاخص‌ها" : "KPIs"} aria-busy={loading || undefined}>
           <p>
             <strong>{locale === "fa" ? "فروش تسویه" : "Settled sales"}:</strong>{" "}
             {formatPriceToman(locale, summary.settled_sales_toman)}
@@ -207,8 +205,8 @@ export function ReportsPanel({ tables }: Props) {
         </div>
       ) : null}
 
-      {!loading && !error && products ? (
-        <div className="c24-stack">
+      {products ? (
+        <div className="c24-stack" aria-busy={loading || undefined}>
           <h3 className="c24-section-title">
             {locale === "fa" ? "محبوب‌ترین (سروشده)" : "Most popular (served)"}
           </h3>
@@ -258,8 +256,8 @@ export function ReportsPanel({ tables }: Props) {
         </div>
       ) : null}
 
-      {!loading && !error ? (
-        <div className="c24-stack">
+      {summary || products || hourly.length ? (
+        <div className="c24-stack" aria-busy={loading || undefined}>
           <h3 className="c24-section-title">
             {locale === "fa" ? "ساعت پرتردد (تهران)" : "Busy hours (Tehran)"}
           </h3>

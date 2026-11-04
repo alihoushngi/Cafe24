@@ -370,6 +370,18 @@ final class Orders {
 				);
 			}
 		}
+		$settlement_row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT method, amount_toman, settled_at FROM ' . $wpdb->prefix . 'c24_settlements WHERE order_id = %d LIMIT 1', $order_id ),
+			ARRAY_A
+		);
+		$settlement = null;
+		if ( is_array( $settlement_row ) ) {
+			$settlement = array(
+				'method'       => (string) $settlement_row['method'],
+				'amount_toman' => (int) $settlement_row['amount_toman'],
+				'settled_at'   => DateTime::mysql_utc_to_api( (string) $settlement_row['settled_at'] ),
+			);
+		}
 		return array(
 			'id'                   => (int) $order['id'],
 			'public_code'          => (string) $order['public_code'],
@@ -385,6 +397,7 @@ final class Orders {
 			'updated_at'           => DateTime::mysql_utc_to_api( (string) $order['updated_at'] ),
 			'items'                => $out_items,
 			'events'               => $out_events,
+			'settlement'           => $settlement,
 		);
 	}
 
@@ -414,7 +427,7 @@ final class Orders {
 			foreach ( $rows as $oid ) {
 				$dto = self::get_dto( (int) $oid );
 				if ( ! is_wp_error( $dto ) ) {
-					unset( $dto['events'] );
+					unset( $dto['events'], $dto['settlement'] );
 					$items[] = $dto;
 				}
 			}
@@ -440,7 +453,11 @@ final class Orders {
 		if ( ! is_array( $row ) || (int) $row['session_id'] !== (int) $session['id'] ) {
 			return Http::error( 'not_found', __( 'Order not found.', 'cafe24' ), 404 );
 		}
-		return self::get_dto( (int) $row['id'] );
+		$dto = self::get_dto( (int) $row['id'] );
+		if ( ! is_wp_error( $dto ) ) {
+			unset( $dto['settlement'] );
+		}
+		return $dto;
 	}
 
 	/**
@@ -465,7 +482,11 @@ final class Orders {
 		if ( ! is_array( $row ) ) {
 			return Http::error( 'not_found', __( 'Order not found.', 'cafe24' ), 404 );
 		}
-		return self::get_dto( (int) $row['id'] );
+		$dto = self::get_dto( (int) $row['id'] );
+		if ( ! is_wp_error( $dto ) ) {
+			unset( $dto['settlement'] );
+		}
+		return $dto;
 	}
 
 	/**

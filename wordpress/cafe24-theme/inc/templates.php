@@ -57,6 +57,8 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 		'themeUrl'     => CAFE24_THEME_URI,
 		'capabilities' => class_exists( '\Cafe24\Capabilities' ) ? \Cafe24\Capabilities::current() : array(),
 		'logoUrl' => CAFE24_THEME_URI . '/assets/brand/logo.webp',
+		'usersUrl' => is_user_logged_in() && current_user_can( 'manage_options' ) && current_user_can( 'edit_users' ) ? admin_url( 'users.php?role=waiter' ) : null,
+		'profileUrl' => is_user_logged_in() ? admin_url( 'profile.php' ) : null,
 		'androidApkUrl' => defined( 'CAFE24_CORE_DIR' ) && is_file( CAFE24_CORE_DIR . 'assets/android/cafe24.apk' ) ? CAFE24_CORE_URL . 'assets/android/cafe24.apk' : null,
 		'androidManageApkUrl' => defined( 'CAFE24_CORE_DIR' ) && is_file( CAFE24_CORE_DIR . 'assets/android/cafe24-manage.apk' ) ? CAFE24_CORE_URL . 'assets/android/cafe24-manage.apk' : null,
 		'adminUrl' => admin_url( 'admin.php?page=cafe24' ),

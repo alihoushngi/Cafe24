@@ -128,6 +128,7 @@ final class Assets {
 			'capabilities' => Capabilities::current(),
 			'canDeleteOrders' => \Cafe24\Orders\Orders::can_delete(),
 			'usersUrl' => current_user_can( 'manage_options' ) && current_user_can( 'edit_users' ) ? admin_url( 'users.php?role=waiter' ) : null,
+			'profileUrl' => is_user_logged_in() ? admin_url( 'profile.php' ) : null,
 			'logoutUrl' => html_entity_decode( wp_logout_url(), ENT_QUOTES, 'UTF-8' ),
 			'logoUrl' => CAFE24_CORE_URL . 'assets/brand/logo.webp',
 			'androidApkUrl' => is_file( CAFE24_CORE_DIR . 'assets/android/cafe24.apk' ) ? CAFE24_CORE_URL . 'assets/android/cafe24.apk' : null,
