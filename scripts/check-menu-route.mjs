@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "../frontend/node_modules/typescript/lib/typescript.js";
+const source = await readFile(new URL("../frontend/src/menu/menuRoute.ts", import.meta.url), "utf8");
+const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } });
+const { menuRoute } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+assert.equal(menuRoute("?view=categories").view, "categories");
+assert.deepEqual(menuRoute("?category=12"), { view:"menu", category:12, product:null, track:"" });
+assert.equal(menuRoute("?view=categories&track=ABC").view, "status");
+assert.equal(menuRoute("?view=unknown").view, "menu");
+assert.equal(menuRoute("?view=orders").view, "orders");
+assert.deepEqual(menuRoute("?category=12&product=34"), { view:"menu", category:12, product:34, track:"" });
+console.log("PASS: categories deep link, selected category, product, tracking priority and legacy orders");
