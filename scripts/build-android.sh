@@ -10,7 +10,7 @@ ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 : "${CAFE24_STORE_PASSWORD_FILE:?Set private password file path}"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-VERSION_NAME="${CAFE24_ANDROID_VERSION:-1.4.0}"
+VERSION_NAME="${CAFE24_ANDROID_VERSION:-1.4.1}"
 OUT_ROOT="$ROOT/dist/android"
 mkdir -p "$ROOT/wordpress/cafe24-core/assets/android"
 
