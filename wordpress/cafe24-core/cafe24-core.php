@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cafe 24 Core
  * Description: Core data, REST API, roles, and admin for Cafe 24. Keep enabled when switching themes.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author: Cafe 24
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CAFE24_CORE_VERSION', '1.4.1' );
+define( 'CAFE24_CORE_VERSION', '1.4.2' );
 define( 'CAFE24_CORE_FILE', __FILE__ );
 define( 'CAFE24_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CAFE24_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -63,6 +63,7 @@ if ( file_exists( CAFE24_CORE_DIR . 'vendor/autoload.php' ) ) {
 	require_once CAFE24_CORE_DIR . 'vendor/autoload.php';
 }
 require_once CAFE24_CORE_DIR . 'includes/class-plugin.php';
+require_once CAFE24_CORE_DIR . 'includes/class-login.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-health.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-config.php';
 require_once CAFE24_CORE_DIR . 'includes/class-rest-admin-status.php';

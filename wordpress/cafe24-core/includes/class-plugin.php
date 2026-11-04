@@ -36,6 +36,7 @@ final class Plugin {
 	 * Wire hooks.
 	 */
 	public function init(): void {
+		Login::register();
 		Capabilities::maybe_install();
 		add_filter( 'user_has_cap', array( Capabilities::class, 'media_access' ), 10, 4 );
 		Settings::maybe_install();

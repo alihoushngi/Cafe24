@@ -1,0 +1,15 @@
+@font-face{font-family:'Yekan Bakh';src:url('dist/fonts/YekanBakh-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Yekan Bakh';src:url('dist/fonts/YekanBakh-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
+body.login{background:#fff0e5;color:#232323;direction:rtl;min-height:100vh}
+body.login,body.login *{font-family:'Yekan Bakh',sans-serif!important;box-sizing:border-box}
+#login{width:min(100% - 32px,400px);padding:clamp(24px,8vh,80px) 0 32px}
+.login h1 a{background-image:url('brand/logo.webp');background-size:contain;width:88px;height:88px;border-radius:24px;margin-bottom:24px}
+.login form{background:#fff;border:1px solid #eaded4;border-radius:24px;box-shadow:0 12px 40px #462a1910;padding:28px}
+.login label{font-size:14px;color:#232323}.login input[type=text],.login input[type=password]{border:1px solid #d9cdc3;border-radius:12px;min-height:48px;font-size:18px;padding:8px 12px;background:#fffcfa}
+.login .button-primary{background:#232323;border-color:#232323;color:white;min-height:44px;border-radius:12px;padding:0 24px;box-shadow:none}
+.login .button-primary:hover,.login .button-primary:focus{background:#393939;border-color:#393939;color:#fff}
+.login input:focus,.login a:focus,.login button:focus-visible{outline:2px solid #81583e;outline-offset:3px;box-shadow:none}
+.login #nav,.login #backtoblog{padding:0 16px;text-align:center}.login #nav a,.login #backtoblog a{color:#49382c}
+.login .message,.login #login_error,.login .success{border-radius:14px;box-shadow:none}.language-switcher{display:none}
+
+.login .dashicons{font-family:dashicons!important}

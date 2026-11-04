@@ -25,6 +25,7 @@ type Tab =
   | "live"
   | "dashboard"
   | "catalog"
+  | "categories"
   | "tables"
   | "orders"
   | "reviews"
@@ -102,7 +103,7 @@ export function AdminApp() {
   const can = (cap: string) => window.cafe24Bootstrap?.capabilities?.includes(cap) === true;
   const allowed: Record<Tab, boolean> = {
     live: can("c24_view_orders") || can("c24_handle_calls"),
-    dashboard: can("c24_view_reports"), catalog: can("c24_manage_catalog"),
+    dashboard: can("c24_view_reports"), catalog: can("c24_manage_catalog"), categories: can("c24_manage_catalog"),
     tables: can("c24_manage_tables"), orders: can("c24_view_orders"),
     reviews: can("c24_moderate_reviews"), settings: can("c24_manage_settings"),
   };
@@ -159,7 +160,7 @@ export function AdminApp() {
       if (tab === "dashboard") {
         // Reports remain usable when table management is revoked.
         setTables(window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? await staffList<AdminTable>("admin/tables") : []);
-      } else if (tab === "catalog") {
+      } else if (tab === "catalog" || tab === "categories") {
         const [p, c] = await Promise.all([
           staffList<AdminProduct>("admin/products"),
           staffList<AdminCategory>("admin/categories"),
@@ -438,6 +439,7 @@ img{width:280px;height:280px}
   const tabs: { id: Tab; fa: string; en: string }[] = [
     { id: "live", fa: "سفارش‌ها و فراخوان‌های زنده", en: "Live orders & calls" },
     { id: "dashboard", fa: "آمار", en: "Dashboard" },
+    { id: "categories", fa: "دسته‌بندی‌ها", en: "Categories" },
     { id: "catalog", fa: "کاتالوگ", en: "Catalog" },
     { id: "tables", fa: "میز و QR", en: "Tables" },
     { id: "orders", fa: "سفارش و تسویه", en: "Orders" },
@@ -450,6 +452,7 @@ img{width:280px;height:280px}
   const tabIcon = (id: Tab) => {
     if (id === "live") return "bell" as const;
     if (id === "orders") return "orders" as const;
+    if (id === "categories") return "categories" as const;
     if (id === "catalog") return "menu" as const;
     if (id === "tables") return "qr" as const;
     if (id === "reviews") return "star" as const;
@@ -513,8 +516,9 @@ img{width:280px;height:280px}
 
       {!loading && !error && tab === "dashboard" ? <ReportsPanel tables={tables} /> : null}
 
-      {!loading && !error && tab === "catalog" ? (
+      {!loading && !error && (tab === "catalog" || tab === "categories") ? (
         <CatalogPanel
+          mode={tab === "categories" ? "categories" : "products"}
           products={products}
           categories={categories}
           busy={busy}
@@ -886,7 +890,7 @@ img{width:280px;height:280px}
             {can("c24_update_orders") && nextOrderStatus && <Button className="c24-action-compact" loading={busy} onClick={() => void changeOrderStatus(nextOrderStatus)}><MenuIcon name="check" /><span>{stateLabel(locale, nextOrderStatus)}</span></Button>}
             {can("c24_settle_orders") && orderDetail.status !== "cancelled" && orderDetail.payment_status === "unpaid" ? (
               <Button
-                className="c24-action-compact"
+                className="c24-action-compact c24-action-settle"
                 variant="secondary"
                 onClick={() => {
                   setSettleMethod("cash");

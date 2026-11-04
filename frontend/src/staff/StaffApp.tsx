@@ -367,7 +367,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
               </Button>
             ) : null}
             {can("c24_settle_orders") && o.payment_status === "unpaid" && o.status !== "cancelled" ? (
-              <Button className="c24-action-compact" variant="secondary" disabled={busyId !== null && busyId !== id} onClick={() => { setSettleTarget(o); setSettleMethod("cash"); }}>
+              <Button className="c24-action-compact c24-action-settle" variant="secondary" disabled={busyId !== null && busyId !== id} onClick={() => { setSettleTarget(o); setSettleMethod("cash"); }}>
                 <MenuIcon name="settle" />
                 <span>تسویه شده</span>
               </Button>

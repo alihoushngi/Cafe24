@@ -93,9 +93,7 @@
 .c24-table td.c24-row { display:table-cell; }
 .c24-table td.c24-row .c24-btn { margin-inline-end:8px; }
 .c24-table-actions { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
-.c24-active-order { display:flex; flex-direction:column; align-items:stretch; gap:12px; border-inline-start:5px solid #e9b388!important; background:#fff!important; box-shadow:0 6px 24px #462a1908; }
-.c24-active-order[data-status="preparing"] { border-inline-start-color:#c6afe6!important; }
-.c24-active-order[data-status="served"] { border-inline-start-color:#8cbea3!important; }
+.c24-active-order { display:flex; flex-direction:column; align-items:stretch; gap:12px; background:#fff!important; box-shadow:0 6px 24px #462a1908; }
 .c24-active-order__meta { display:flex; flex-direction:column; gap:4px; }
 .c24-order-actions { display:flex; flex-direction:column; gap:8px; width:100%; }
 .c24-order-actions__primary { display:flex; flex-wrap:nowrap; gap:8px; width:100%; }
@@ -121,3 +119,9 @@
 @keyframes c24-call-pulse { 0%,100% { box-shadow:0 0 0 0 #df8d9455; } 50% { box-shadow:0 0 0 10px #df8d9400; transform:translateY(-2px); } }
 .c24-staff-menu { background:transparent; }
 @media(prefers-reduced-motion:reduce) { .c24-toast--call { animation:none; } }
+
+/* The grid child must shrink before its table can scroll on a phone. */
+.c24-catalog-panel { min-width:0; max-width:100%; }
+.c24-table-scroll { min-width:0; }
+.c24-app:has(.c24-ops-dock) .c24-btn--primary,
+.c24-app:has(.c24-ops-dock) .c24-action-settle { background:#232323; border-color:#232323; color:#fff; }

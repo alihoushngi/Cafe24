@@ -11,6 +11,7 @@ import { staffMutate, type ApiError } from "@/api/client";
 import type { AdminCategory, AdminProduct } from "@/types/catalog";
 
 type Props = {
+  mode?: "products" | "categories";
   products: AdminProduct[];
   categories: AdminCategory[];
   busy: boolean;
@@ -52,6 +53,16 @@ const emptyProduct = (): ProductForm => ({
   gallery_ids: [],
 });
 
+const emptyCategory = () => ({
+    id: null as number | null,
+    name_fa: "",
+    name_en: "",
+    parent_id: "" as string,
+    image_id: null as number | null,
+    active: true,
+    description_fa: "", description_en: "", sort_order: 0,
+  });
+
 declare global {
   interface Window {
     wp?: {
@@ -64,20 +75,13 @@ declare global {
   }
 }
 
-export function CatalogPanel({ products, categories, busy, setBusy, onReload }: Props) {
+export function CatalogPanel({ mode = "products", products, categories, busy, setBusy, onReload }: Props) {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ProductForm>(emptyProduct);
-  const [catForm, setCatForm] = useState({
-    id: null as number | null,
-    name_fa: "",
-    name_en: "",
-    parent_id: "" as string,
-    image_id: null as number | null,
-    active: true,
-    description_fa: "", description_en: "", sort_order: 0,
-  });
+  const [catForm, setCatForm] = useState(emptyCategory);
   const [mediaUrls, setMediaUrls] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -94,9 +98,11 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         multiple,
         library: { type: "image" },
       });
+      const restoreCategory = categoryOpen;
+      setCategoryOpen(false);
       const restoreEditor = editorOpen;
       setEditorOpen(false);
-      frame.on("close", () => { if (restoreEditor) setEditorOpen(true); });
+      frame.on("close", () => { if (restoreEditor) setEditorOpen(true); if (restoreCategory) setCategoryOpen(true); });
       frame.on("select", () => {
         const selection = frame.state().get("selection");
         const images = selection.toArray();
@@ -199,9 +205,11 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       if (catForm.id) {
         await staffMutate(`admin/categories/${catForm.id}`, "PATCH", body);
       } else {
-        await staffMutate("admin/categories", "POST", body);
+        const created = await staffMutate<AdminCategory>("admin/categories", "POST", body);
+        if (editorOpen) setForm(f => ({ ...f, categories: [...f.categories, created.data.id], primary_category_id: f.primary_category_id ?? created.data.id }));
       }
-      setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, image_id: null, description_fa: "", description_en: "", sort_order: 0 });
+      setCatForm(emptyCategory());
+      setCategoryOpen(false);
       pushToast(locale === "fa" ? "دسته ذخیره شد" : "Category saved", "success");
       await onReload();
     } catch (e) {
@@ -239,7 +247,8 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
   }
 
   return (
-    <section className="c24-stack">
+    <section className="c24-stack c24-catalog-panel">
+      {mode === "products" && <>
       <Button onClick={() => { setForm(emptyProduct()); setEditorOpen(true); }}>افزودن محصول جدید</Button>
       <Dialog open={editorOpen} variant="sheet" title={form.id ? "ویرایش محصول" : "محصول جدید"} closeLabel={t("close")} onClose={() => setEditorOpen(false)}><div className="c24-editor-grid"><h2 id="c24-product-editor" className="c24-section-title">
         {form.id
@@ -300,6 +309,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       </label>
       <fieldset className="c24-field">
         <legend className="c24-field__label">{locale === "fa" ? "دسته‌ها" : "Categories"}</legend>
+        <Button onClick={() => { setCatForm(emptyCategory()); setCategoryOpen(true); }}>افزودن دسته‌بندی</Button>
         {categories.map((c) => (
           <label key={c.id} className="c24-row">
             <input
@@ -390,7 +400,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
       {products.length === 0 ? (
         <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />
       ) : (
-        <table className="c24-table">
+        <div className="c24-table-scroll" role="region" aria-label="محصولات؛ برای دیدن همه ستون‌ها افقی بکشید" tabIndex={0}><table className="c24-table">
           <thead>
             <tr>
               <th>تصویر</th><th>{locale === "fa" ? "نام" : "Name"}</th>
@@ -419,10 +429,13 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
 
-      <div className="c24-editor-grid"><h2 className="c24-section-title">{locale === "fa" ? "دسته‌ها" : "Categories"}</h2>
+      </>}
+      {mode === "categories" && <><h2 className="c24-section-title">دسته‌بندی‌ها</h2><Button onClick={() => { setCatForm(emptyCategory()); setCategoryOpen(true); }}>افزودن دسته‌بندی</Button></>}
+      <Dialog open={categoryOpen} variant="sheet" title={catForm.id ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی"} closeLabel={t("close")} onClose={() => setCategoryOpen(false)}>
+      <div className="c24-editor-grid">
       <div className="c24-category-image-editor">
         {catForm.image_id && (mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url) && <img src={mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url} alt="تصویر دسته" width={96} height={96} />}
         <Button variant="secondary" onClick={() => void pickMedia(false).then(ids => setCatForm(c => ({ ...c, image_id: ids[0] ?? null }))).catch(() => pushToast("انتخاب تصویر ممکن نشد", "danger"))}>انتخاب یا بارگذاری تصویر دسته</Button>
@@ -473,13 +486,13 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
         {catForm.id ? (
           <Button
             variant="ghost"
-            onClick={() => setCatForm({ id: null, name_fa: "", name_en: "", parent_id: "", active: true, image_id: null, description_fa: "", description_en: "", sort_order: 0 })}
+            onClick={() => setCatForm(emptyCategory())}
           >
             {t("cancel")}
           </Button>
         ) : null}
       </div>
-      </div><ul className="c24-cart-list">
+      </div></Dialog>{mode === "categories" && <ul className="c24-cart-list">
         {categories.map((c) => (
           <li key={c.id} className="c24-cart-row">
             <div className="c24-row"><img src={categoryImage(c)} alt="" width={64} height={64} style={{ objectFit: "contain" }} />
@@ -492,7 +505,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
               <Button
                 variant="ghost"
                 onClick={() =>
-                  setCatForm({
+                  { setCategoryOpen(true); setCatForm({
                     id: c.id,
                     name_fa: c.name_fa,
                     name_en: c.name_en ?? "",
@@ -500,7 +513,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
                     active: c.active,
                     image_id: c.image_id,
                     description_fa: c.description_fa || "", description_en: c.description_en || "", sort_order: c.sort_order,
-                  })
+                  }); }
                 }
               >
                 {locale === "fa" ? "ویرایش" : "Edit"}
@@ -511,7 +524,7 @@ export function CatalogPanel({ products, categories, busy, setBusy, onReload }: 
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
   );
 }

@@ -4,8 +4,8 @@ Two online WebView clients, Android 6/API23 minimum, target API35. System WebVie
 
 | Role | Display name | Package | Launch URL | Source | APK artifact |
 | --- | --- | --- | --- | --- | --- |
-| Customer | کافه ۲۴ | `ir.menucafe24.app` | `https://menucafe24.ir/` | `android/customer/` | `dist/cafe24-1.4.1.apk` → plugin `assets/android/cafe24.apk` |
-| Management | مدیریت کافه ۲۴ | `ir.menucafe24.manage` | `https://menucafe24.ir/staff/` | `android/manage/` | `dist/cafe24-manage-1.4.1.apk` → plugin `assets/android/cafe24-manage.apk` |
+| Customer | کافه ۲۴ | `ir.menucafe24.app` | `https://menucafe24.ir/` | `android/customer/` | `dist/cafe24-1.4.2.apk` → plugin `assets/android/cafe24.apk` |
+| Management | مدیریت کافه ۲۴ | `ir.menucafe24.manage` | `https://menucafe24.ir/staff/` | `android/manage/` | `dist/cafe24-manage-1.4.2.apk` → plugin `assets/android/cafe24-manage.apk` |
 
 ## Upgrade compatibility
 
@@ -34,6 +34,6 @@ sh scripts/build-android.sh customer   # customer only
 sh scripts/build-android.sh manage     # management only
 ```
 
-Optional `CAFE24_ANDROID_VERSION` overrides the output filename version segment (default `1.4.1`). Do not bump `versionCode`/`versionName` in manifests during Task 39; the releasing agent owns version bumps.
+Optional `CAFE24_ANDROID_VERSION` overrides the output filename version segment (default `1.4.2`). Do not bump `versionCode`/`versionName` in manifests during Task 39; the releasing agent owns version bumps.
 
 Generated APKs, SDK downloads, and private keys must stay out of Git. Run before `sh scripts/package-zips.sh` when a release should include both APKs.
