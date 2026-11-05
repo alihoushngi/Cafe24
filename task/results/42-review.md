@@ -49,3 +49,7 @@ PASS: frontend lint/typecheck/web build; `node scripts/check-task42.mjs`; `node 
 Untracked screenshots: `artifacts/task-42-review/dark-reports.png` (visually inspected), `expired-session.png`. Existing suite proves compact chip and scanner gating with a restored session, but not runtime invalidation or cart retention. Preference PHP checks call the service directly; they do not establish REST nonce/ownership denial behavior.
 
 No release approval; no hosting changes; no APK generated.
+
+## Status sync
+
+Execution report `task/results/42.md` was updated to match this verdict (reqs 2/3/5 not accepted; Push incomplete). Review screenshots under `artifacts/task-42-review/`. Product source remediations for R1–R4 are deferred to a follow-up task.
