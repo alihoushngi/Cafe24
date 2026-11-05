@@ -18,7 +18,7 @@ lines = cart.addLine(lines, product, 1, '');
 assert.equal(lines[0].quantity, 2); assert.equal(cart.cartTotal(lines), 200);
 lines = cart.addLine(lines, product, 1, 'no sugar'); assert.equal(lines.length, 2);
 assert.equal(cart.setLineQuantity(lines, 1, '', 0).length, 1);
-assert.equal(cart.addLine(lines, product, 1000, '')[0].quantity, 99);
+assert.equal(cart.addLine(lines, product, 1000, '').reduce((n, line) => n + line.quantity, 0), 5);
 assert.equal(cart.saveCart(lines).ok, true); assert.equal(cart.loadCart().length, 2);
 storage.set('cafe24.cart.v1', '[{"productId":1,"quantity":0}]'); assert.equal(cart.loadCart().length, 0);
 const original = intent.buildIntent([{ product_id: 1, quantity: 2, expected_unit_price_toman: 100 }], 1, 'session-A', 'note');

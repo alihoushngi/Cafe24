@@ -54,3 +54,9 @@ dist/
 *.apk
 *.jks
 *.keystore
+
+# Android SDK/Firebase local configuration and Gradle output
+android/.gradle/
+android/**/build/
+android/local.properties
+**/google-services.json

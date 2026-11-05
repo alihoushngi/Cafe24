@@ -154,6 +154,15 @@ final class Rest_Ops {
 			)
 		);
 
+		register_rest_route( 'cafe24/v1', '/push/native-token', array(
+			'methods' => 'POST',
+			'permission_callback' => '__return_true',
+			'callback' => static function ( WP_REST_Request $request ) {
+				$result = Push::rotate_native( (array) $request->get_json_params() );
+				return is_wp_error( $result ) ? $result : Http::success( $result );
+			},
+		) );
+
 		$prefs_auth = static function () {
 			return Staff_Auth::authorize(
 				current_user_can( Capabilities::VIEW_ORDERS )

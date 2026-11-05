@@ -10,7 +10,7 @@ ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 : "${CAFE24_STORE_PASSWORD_FILE:?Set private password file path}"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-VERSION_NAME="${CAFE24_ANDROID_VERSION:-1.4.2}"
+VERSION_NAME="${CAFE24_ANDROID_VERSION:-1.4.3}"
 OUT_ROOT="$ROOT/dist/android"
 mkdir -p "$ROOT/wordpress/cafe24-core/assets/android"
 
@@ -38,17 +38,26 @@ build_one() {
   echo "Built $ROOT/dist/$apk_name -> assets/android/$plugin_name"
 }
 
+build_manage() {
+  : "${CAFE24_GOOGLE_SERVICES:?Set private Firebase google-services.json path}"
+  : "${GRADLE_BIN:?Set Gradle 8.9 executable}"
+  "$GRADLE_BIN" -p "$ROOT/android" --no-daemon :manage:assembleRelease
+  cp "$ROOT/android/manage/build/outputs/apk/release/manage-release.apk" "$ROOT/dist/cafe24-manage-${VERSION_NAME}.apk"
+  "$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$ROOT/dist/cafe24-manage-${VERSION_NAME}.apk"
+  cp "$ROOT/dist/cafe24-manage-${VERSION_NAME}.apk" "$ROOT/wordpress/cafe24-core/assets/android/cafe24-manage.apk"
+}
+
 TARGET="${1:-all}"
 case "$TARGET" in
   customer)
     build_one customer ir/menucafe24/app "cafe24-${VERSION_NAME}.apk" cafe24.apk
     ;;
   manage|management)
-    build_one manage ir/menucafe24/manage "cafe24-manage-${VERSION_NAME}.apk" cafe24-manage.apk
+    build_manage
     ;;
   all)
     build_one customer ir/menucafe24/app "cafe24-${VERSION_NAME}.apk" cafe24.apk
-    build_one manage ir/menucafe24/manage "cafe24-manage-${VERSION_NAME}.apk" cafe24-manage.apk
+    build_manage
     ;;
   *)
     echo "Usage: $0 [all|customer|manage]" >&2

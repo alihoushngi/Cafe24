@@ -39,7 +39,8 @@ if ($mode === 'feed') {
     $call = (int)$wpdb->insert_id;
     $wpdb->insert($wpdb->prefix.'c24_events', ['call_id'=>$call,'type'=>'call_opened','created_at'=>gmdate('Y-m-d H:i:s')]);
     $event = (int)$wpdb->insert_id;
-    file_put_contents("$dir/$tag.json", json_encode(['call'=>$call,'event'=>$event]));
+    file_put_contents("$dir/$tag.tmp", json_encode(['call'=>$call,'event'=>$event]));
+    rename("$dir/$tag.tmp", "$dir/$tag.json");
     if ($tag === 'a') {
         $deadline = microtime(true)+20;
         while (!is_file("$dir/release") && microtime(true)<$deadline) usleep(10000);
@@ -67,6 +68,9 @@ function waitFile(string $path): array {
     if (!is_file($path)) throw new RuntimeException('Barrier timeout');
     return json_decode(file_get_contents($path),true);
 }
+$admin=(int)(get_users(['role'=>'administrator','fields'=>'ID','number'=>1])[0]??0);
+if (!$admin) throw new RuntimeException('Administrator fixture missing');
+wp_set_current_user($admin);
 $dir=sys_get_temp_dir().'/c24-race-'.bin2hex(random_bytes(8));mkdir($dir,0700);
 $table=Tables::create(['label'=>'Concurrency fixture','active'=>true]);
 if (is_wp_error($table)) throw new RuntimeException($table->get_error_code());
@@ -87,8 +91,6 @@ try {
     $allowed=0;$blocked=0;
     foreach($workers as $worker) { $result=finish($worker);$allowed+=($result==='allowed');$blocked+=($result==='blocked'); }
     check($allowed===20 && $blocked===12,'32 concurrent requests: exactly 20 accepted, 12 limited');
-    $admin=(int)$wpdb->get_var("SELECT ID FROM {$wpdb->users} ORDER BY ID LIMIT 1");
-    wp_set_current_user($admin);
     $category=Categories::create(['name_fa'=>'Concurrency-only category','active'=>true]);
     if(is_wp_error($category))throw new RuntimeException($category->get_error_code());
     $cid=(int)$category['id'];

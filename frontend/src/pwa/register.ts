@@ -14,6 +14,12 @@ type Cafe24NativeBridge = {
   getPushPlatform?: () => string;
   requestNotificationPermission?: () => void;
   getNotificationChannelId?: () => string;
+  getPushToken?: () => string;
+  setPushAccount?: (account: string) => void;
+  getPreviousPushToken?: () => string;
+  getInstallationSecret?: () => string;
+  markPushTokenRegistered?: (token: string) => void;
+  getNotificationPermission?: () => string;
 };
 
 function nativeBridge(): Cafe24NativeBridge | null {
@@ -29,16 +35,46 @@ export function isAndroidWebView(): boolean {
   return /; wv\)/i.test(ua) || /\bwv\b/i.test(ua);
 }
 
-/** Native manage app bridge present; FCM token wiring still requires Firebase config. */
+/** Older management APKs expose only the pre-FCM permission bridge. */
 export function nativeManagePushStatus(): "pending_fcm" | null {
   const bridge = nativeBridge();
   if (!bridge?.isNativeManageApp?.()) return null;
   const platform = bridge.getPushPlatform?.() || "";
-  if (platform.includes("fcm")) return "pending_fcm";
+  if (platform === "android-fcm") return null;
   return "pending_fcm";
 }
 
+async function restoreNativePush(requestPermission = false): Promise<PushUiState> {
+  const bridge = nativeBridge();
+  if (!bridge?.getPushToken || !bridge.getNotificationPermission) return "unsupported";
+  bridge.setPushAccount?.(String(window.cafe24Bootstrap?.userId ?? ""));
+  if (requestPermission && bridge.getNotificationPermission() === "default") bridge.requestNotificationPermission?.();
+  for (let i = 0; i < (requestPermission ? 60 : 12); i++) {
+    const permission = bridge.getNotificationPermission();
+    if (permission === "denied") return "denied";
+    if (permission === "default" && !requestPermission) return "default";
+    const token = bridge.getPushToken();
+    if (permission === "granted" && token) {
+      const previous = bridge.getPreviousPushToken?.() || null;
+      try {
+        await staffMutate("staff/push-subscriptions", "POST", { platform: "android", token, previous_token: previous, installation_secret: bridge.getInstallationSecret?.() });
+        bridge.markPushTokenRegistered?.(token);
+        return "subscribed";
+      } catch (e) {
+        const err = e as ApiError;
+        return err.data?.status === 401 || err.code === "auth_required" ? "auth_expired" : "error";
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return "error";
+}
+
 export function pushPermissionState(): PushUiState {
+  if (nativeBridge()?.getPushPlatform?.() === "android-fcm") {
+    const permission = nativeBridge()?.getNotificationPermission?.();
+    return permission === "granted" || permission === "denied" ? permission : "default";
+  }
   if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
     return "unsupported";
   }
@@ -119,6 +155,7 @@ async function ensurePushSubscription(
  * Never treats localStorage as proof of notifications.
  */
 export async function restoreStaffPushState(): Promise<PushUiState> {
+  if (nativeBridge()?.getPushPlatform?.() === "android-fcm") return restoreNativePush();
   const permission = pushPermissionState();
   if (permission === "unsupported" || permission === "denied" || permission === "default") {
     return permission;
@@ -143,6 +180,7 @@ export async function restoreStaffPushState(): Promise<PushUiState> {
 
 /** User-gesture activation path. Requests permission only when still undecided. */
 export async function subscribeStaffPush(): Promise<PushUiState> {
+  if (nativeBridge()?.getPushPlatform?.() === "android-fcm") return restoreNativePush(true);
   const state = pushPermissionState();
   if (state === "unsupported") return "unsupported";
   if (state === "denied") return "denied";

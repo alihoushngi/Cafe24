@@ -17,11 +17,7 @@ import android.view.View;
 import android.webkit.*;
 import android.widget.*;
 
-/**
- * Management WebView. Background Push with sound requires FCM (google-services.json +
- * server key). This activity prepares the audible notification channel and permission
- * surface; FCM token bridging is incomplete without project Firebase credentials.
- */
+/** Management WebView with authenticated FCM token registration through the staff UI. */
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://menucafe24.ir";
     /** Existing channel id — changing sound requires a new channel id on Android 8+. */
@@ -39,6 +35,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        refreshPushToken();
         ensureOrderChannel();
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -155,9 +152,40 @@ public final class MainActivity extends Activity {
 
     private final class Cafe24NativeBridge {
         @JavascriptInterface public String getPushPlatform() {
-            return "webview-fcm-pending";
+            return "android-fcm";
         }
         @JavascriptInterface public boolean isNativeManageApp() { return true; }
+        @JavascriptInterface public void setPushAccount(String account) {
+            android.content.SharedPreferences prefs = getSharedPreferences("push", MODE_PRIVATE);
+            if (account.equals(prefs.getString("account", ""))) return;
+            prefs.edit().putString("account", account).remove("token").remove("registeredToken").remove("installationSecret").commit();
+            runOnUiThread(() -> com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+                .addOnSuccessListener(unused -> refreshPushToken()));
+        }
+        @JavascriptInterface public synchronized String getInstallationSecret() {
+            android.content.SharedPreferences prefs = getSharedPreferences("push", MODE_PRIVATE);
+            String secret = prefs.getString("installationSecret", "");
+            if (secret.isEmpty()) {
+                secret = java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "");
+                prefs.edit().putString("installationSecret", secret).commit();
+            }
+            return secret;
+        }
+        @JavascriptInterface public String getPreviousPushToken() {
+            return getSharedPreferences("push", MODE_PRIVATE).getString("registeredToken", "");
+        }
+        @JavascriptInterface public void markPushTokenRegistered(String token) {
+            if (token.equals(getPushToken())) getSharedPreferences("push", MODE_PRIVATE).edit().putString("registeredToken", token).apply();
+        }
+        @JavascriptInterface public String getPushToken() {
+            return getSharedPreferences("push", MODE_PRIVATE).getString("token", "");
+        }
+        @JavascriptInterface public String getNotificationPermission() {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return getSharedPreferences("push", MODE_PRIVATE).getBoolean("asked", false) ? "denied" : "default";
+            return nm != null && (Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled()) ? "granted" : "denied";
+        }
+
         @JavascriptInterface public String getNotificationChannelId() { return CHANNEL_ORDERS; }
         @JavascriptInterface public void requestNotificationPermission() {
             runOnUiThread(() -> {
@@ -186,6 +214,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 26) getSharedPreferences("push", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
         if (code == 24 && camera != null) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) grantCamera();
             else { camera.deny(); camera = null; }
@@ -214,6 +243,21 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    private void refreshPushToken() {
+        String account = getSharedPreferences("push", MODE_PRIVATE).getString("account", "");
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+            if (!account.equals(getSharedPreferences("push", MODE_PRIVATE).getString("account", ""))) return;
+            getSharedPreferences("push", MODE_PRIVATE).edit().putString("token", token).apply();
+            if (web != null && trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())))
+                web.evaluateJavascript("window.dispatchEvent(new Event('cafe24-native-push'))", null);
+        });
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshPushToken();
     }
 
     @Override protected void onPause() {

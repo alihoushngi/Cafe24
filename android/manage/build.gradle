@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
+}
+
+def firebaseConfig = System.getenv('CAFE24_GOOGLE_SERVICES')
+if (!firebaseConfig || !file(firebaseConfig).isFile()) throw new GradleException('Set CAFE24_GOOGLE_SERVICES to private google-services.json outside repository')
+// Generated config stays ignored; no project credentials in Git.
+copy { from firebaseConfig; into projectDir; rename { 'google-services.json' } }
+android {
+    namespace 'ir.menucafe24.manage'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+    defaultConfig { applicationId 'ir.menucafe24.manage'; minSdk 23; targetSdk 35; versionCode 10403; versionName '1.4.3' }
+    sourceSets { main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res'] } }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('CAFE24_KEYSTORE'))
+            storePassword file(System.getenv('CAFE24_STORE_PASSWORD_FILE')).text.trim()
+            keyAlias 'cafe24'
+            keyPassword storePassword
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:34.5.0')
+    implementation 'com.google.firebase:firebase-messaging'
+}

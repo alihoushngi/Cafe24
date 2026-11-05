@@ -139,7 +139,7 @@ final class Push_Delivery {
 	 */
 	public static function process_batch( int $limit = self::BATCH_SIZE ): array {
 		$stats = array( 'processed' => 0, 'sent' => 0, 'failed' => 0, 'gone' => 0 );
-		if ( ! Push::transport_ready() && null === self::$transport ) { return $stats; }
+		if ( ! Push::transport_ready() && ! FCM::ready() && null === self::$transport ) { return $stats; }
 		$deadline = microtime( true ) + 20;
 		for ( $i = 0; $i < max( 1, min( 50, $limit ) ) && microtime( true ) < $deadline; ++$i ) {
 			// Claim just in time: later jobs cannot lose their lease while waiting in this batch.
@@ -234,6 +234,7 @@ final class Push_Delivery {
 			$fn = self::$transport;
 			return $fn( $sub, wp_json_encode( $payload ) );
 		}
+		if ( str_starts_with( (string) $sub['endpoint'], 'fcm:' ) ) { return FCM::send( substr( $sub['endpoint'], 4 ), $payload ); }
 		if ( ! Push::transport_ready() ) {
 			return array(
 				'ok'    => false,

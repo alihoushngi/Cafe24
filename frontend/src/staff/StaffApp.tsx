@@ -124,10 +124,22 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     void registerCafe24ServiceWorker();
     let cancelled = false;
-    void restoreStaffPushState().then((state) => {
-      if (!cancelled) setPushState(state);
-    });
-    return () => { cancelled = true; };
+    let restoring = false;
+    const restore = () => {
+      if (document.hidden || restoring) return;
+      restoring = true;
+      void restoreStaffPushState().then(state => {
+        if (!cancelled) setPushState(state);
+      }).finally(() => { restoring = false; });
+    };
+    restore();
+    document.addEventListener("visibilitychange", restore);
+    window.addEventListener("cafe24-native-push", restore);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", restore);
+      window.removeEventListener("cafe24-native-push", restore);
+    };
   }, []);
 
   const loadSnapshot = useCallback(async (opts?: { quiet?: boolean }) => {
