@@ -136,8 +136,9 @@ export function ReportsPanel({ tables }: Props) {
 
   function onTableDraftChange(next: string) {
     setDraftTableId(next);
-    // Request the draft table immediately, but only commit it on success with the data.
-    void load(draftFrom, draftTo, next);
+    // Immediate table filtering uses the last successful date range only.
+    // Draft dates stay unapplied until «نمایش آمار در این تاریخ».
+    void load(appliedFrom, appliedTo, next);
   }
 
   async function downloadCsv(type: "summary" | "products" | "hourly") {

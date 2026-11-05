@@ -104,6 +104,8 @@ assert.match(reports, /setAppliedTableId\(tableInput\)/);
 assert.match(reports, /appliedTableId/);
 assert.match(reports, /draftTableId/);
 assert.match(reports, /if \(appliedTableId\) q\.set\("table_id", appliedTableId\)/);
+assert.match(reports, /load\(appliedFrom, appliedTo, next\)/);
+assert.doesNotMatch(reports, /load\(draftFrom, draftTo, next\)/);
 assert.doesNotMatch(reports, /setAppliedFrom\(draftFrom\)/);
 assert.doesNotMatch(reports, /if \(tableId\) q\.set\("table_id", tableId\)/);
 

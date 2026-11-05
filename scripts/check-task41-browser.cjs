@@ -181,6 +181,70 @@ function php(code) {
       await page.locator('.c24-persian-field input[type="time"]').first().fill("01:00");
       await page.waitForTimeout(150);
       assert.equal(draftRequests, 0, "draft time edit must not fetch reports");
+      // Table change must not silently apply the unapplied 01:00 draft dates.
+      const labelBeforeTable = await page.locator(".c24-report-filters [role='status']").innerText();
+      assert.doesNotMatch(labelBeforeTable, /01:00/);
+      const earlyTableSelect = page.locator(".c24-report-filters select.c24-input");
+      if ((await earlyTableSelect.count()) > 0 && (await earlyTableSelect.locator("option").count()) > 1) {
+        // Temporarily allow the table request through while keeping draft dates unapplied.
+        await page.unroute("**/cafe24/v1/admin/reports/**");
+        let tableChangeFrom = null;
+        await page.route("**/cafe24/v1/admin/reports/**", async (route) => {
+          const url = new URL(route.request().url());
+          if (url.pathname.endsWith("/export") || url.href.includes("/export?")) return route.continue();
+          if (url.pathname.endsWith("/summary") || url.href.includes("/summary?")) {
+            tableChangeFrom = url.searchParams.get("from");
+            return route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify({
+                data: {
+                  order_count: 110,
+                  item_count: 1,
+                  ordered_total_toman: 110,
+                  settled_sales_toman: 0,
+                  settled_count: 0,
+                },
+              }),
+            });
+          }
+          if (url.pathname.endsWith("/products") || url.href.includes("/products?")) {
+            return route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify({ data: { popular: [], least: [] } }),
+            });
+          }
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ data: [] }),
+          });
+        });
+        await earlyTableSelect.selectOption({ index: 1 });
+        await page.waitForTimeout(200);
+        const labelAfterTable = await page.locator(".c24-report-filters [role='status']").innerText();
+        assert.doesNotMatch(labelAfterTable, /01:00/, "table change must not publish draft start time");
+        assert.match(labelAfterTable, /00:00 — .*00:00/, "applied midnight range must remain until explicit Apply");
+        assert.match(labelAfterTable, /پیش‌نویس اعمال نشده/, "draft date marker must remain after table-only change");
+        assert.ok(tableChangeFrom, "table change should request with applied dates");
+        // Applied midnight Tehran → UTC should not be the 01:00 draft.
+        assert.ok(tableChangeFrom && !tableChangeFrom.includes("T21:30"), "request must not use 01:00 Tehran draft");
+        await earlyTableSelect.selectOption({ index: 0 });
+        await page.waitForTimeout(150);
+        await page.unroute("**/cafe24/v1/admin/reports/**");
+        draftRequests = 0;
+        await page.route("**/cafe24/v1/admin/reports/**", async (route) => {
+          const url = route.request().url();
+          if (url.includes("export")) return route.continue();
+          draftRequests += 1;
+          return route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "service_unavailable", message: "TASK41_REPORT_FAIL", data: { status: 503 } }),
+          });
+        });
+      }
       await page.getByRole("button", { name: "نمایش آمار در این تاریخ", exact: true }).click();
       await page.getByText("TASK41_REPORT_FAIL").waitFor();
       const reportAfterFail = await page.evaluate(() => ({
