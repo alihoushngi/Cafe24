@@ -1,4 +1,4 @@
-// Local-only review 3: fixed edge checks plus explicit-apply regression. Mocked HTTP only.
+// Local-only acceptance checks for review-3 fixes. Mocked HTTP only.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/ali/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -70,12 +70,22 @@ const { mkdirSync } = require('node:fs');
     page.on('request', request => {
       if (request.url().includes('/admin/reports/summary?')) requests.push(request.url());
     });
+    const tableResponse = page.waitForResponse(response => response.url().includes('/admin/reports/summary?'));
     await page.locator('.c24-report-filters select').selectOption({ index: 0 });
-    await page.waitForFunction(() => (document.querySelector('.c24-report-filters p[role="status"]')?.textContent || '').includes('01:00'));
+    await tableResponse;
+    await page.waitForFunction(() => document.querySelector('.c24-metrics')?.getAttribute('aria-busy') !== 'true');
     const indirectApply = { summaryRequests: requests.length, status: await status.innerText() };
     assert.ok(requests.length > 0);
-    assert.match(indirectApply.status.split('·')[0], /01:00/);
-    console.log('OBSERVED unapplied date applied through table change without Apply click:', JSON.stringify(indirectApply));
+    assert.doesNotMatch(indirectApply.status.split('·')[0], /01:00/);
+    assert.match(indirectApply.status, /پیش‌نویس اعمال نشده/);
+    const tableFrom = new URL(requests.at(-1)).searchParams.get('from');
+    console.log('PASS table change preserves unapplied date:', JSON.stringify(indirectApply));
+    await page.getByRole('button', { name: 'نمایش آمار در این تاریخ', exact: true }).click();
+    await page.waitForFunction(() => (document.querySelector('.c24-report-filters p[role="status"]')?.textContent || '').split('·')[0].includes('01:00'));
+    assert.doesNotMatch(await status.innerText(), /پیش‌نویس اعمال نشده/);
+    const appliedFrom = new URL(requests.at(-1)).searchParams.get('from');
+    assert.equal(Date.parse(appliedFrom) - Date.parse(tableFrom), 3600000);
+    console.log('PASS explicit Apply commits the draft and correct UTC request');
 
     await page.getByRole('button', { name: 'غذاها', exact: true }).click();
     await page.getByRole('button', { name: 'افزودن محصول جدید', exact: true }).click();
