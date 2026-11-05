@@ -107,6 +107,18 @@ $wpdb->insert(
 );
 $sid_gone = (int) $wpdb->insert_id;
 
+// Only new orders and table calls may create OS Push deliveries.
+foreach ( array( 'order_updated', 'order_settled', 'call_closed' ) as $ignored_type ) {
+	$wpdb->update( $wpdb->prefix . 'c24_events', array( 'type' => $ignored_type ), array( 'id' => $eid ) );
+	Push_Delivery::enqueue_for_event( $eid );
+	c24_assert( $ignored_type . ' does not enqueue Push', 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}c24_notification_deliveries WHERE event_id=%d", $eid ) ) );
+}
+$wpdb->update( $wpdb->prefix . 'c24_events', array( 'type' => 'call_opened' ), array( 'id' => $eid ) );
+Push_Delivery::enqueue_for_event( $eid );
+c24_assert( 'table call enqueues Push', 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}c24_notification_deliveries WHERE event_id=%d", $eid ) ) );
+$wpdb->delete( $wpdb->prefix . 'c24_notification_deliveries', array( 'event_id' => $eid ) );
+$wpdb->update( $wpdb->prefix . 'c24_events', array( 'type' => 'order_created' ), array( 'id' => $eid ) );
+
 Push_Delivery::enqueue_for_event( $eid );
 $cnt = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'c24_notification_deliveries WHERE event_id = %d', $eid ) );
 c24_assert( 'enqueue two deliveries', 2 === $cnt );

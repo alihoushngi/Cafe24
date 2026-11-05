@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./components.css";
 @import "./layout.css";
+@import "./focus.css";
 
 *,
 *::before,
@@ -48,13 +49,5 @@ a {
   color: inherit;
 }
 
-:focus {
-  outline: none;
-}
-
-:focus-visible {
-  outline: 2px solid #81583e;
-  outline-offset: 2px;
-}
 
 :is(#cafe24-root,#cafe24-admin-root,.c24-dialog,.c24-toast-viewport), :is(#cafe24-root,#cafe24-admin-root,.c24-dialog,.c24-toast-viewport) * { font-family:"Yekan Bakh",sans-serif!important; }

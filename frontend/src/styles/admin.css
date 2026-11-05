@@ -3,6 +3,7 @@
 @import "./components.css";
 @import "./layout.css";
 @import "./panels.css";
+@import "./focus.css";
 
 #cafe24-admin-wrap,
 #cafe24-admin-root {
@@ -42,7 +43,6 @@ dialog.c24-dialog,
 }
 
 #cafe24-admin-root { background:var(--color-bg); padding:20px; border-radius:20px; line-height:1.7; }
-#cafe24-admin-root :focus-visible { outline:2px solid var(--color-focus-ring); outline-offset:3px; }
 #cafe24-admin-root a:not(.c24-btn) { color:inherit; }
 #cafe24-admin-root p { font-size:inherit; }
 #cafe24-admin-root h1,#cafe24-admin-root h2,#cafe24-admin-root h3 { color:var(--color-text); }

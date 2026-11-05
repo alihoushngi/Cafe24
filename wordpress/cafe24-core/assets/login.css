@@ -13,3 +13,8 @@ body.login,body.login *{font-family:'Yekan Bakh',sans-serif!important;box-sizing
 .login .message,.login #login_error,.login .success{border-radius:14px;box-shadow:none}.language-switcher{display:none}
 
 .login .dashicons{font-family:dashicons!important}
+
+.login :focus{outline:none!important;box-shadow:none!important}
+.login :is(input,a,button):focus-visible{outline:2px solid #81583e!important;outline-offset:3px}
+.login input:focus{border-color:#81583e!important}
+.login *{-webkit-tap-highlight-color:transparent}
