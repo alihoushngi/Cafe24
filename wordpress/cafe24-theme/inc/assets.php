@@ -121,6 +121,13 @@ function cafe24_theme_enqueue_entry( string $entry, array $bootstrap ): void {
 
 	$base_uri = CAFE24_THEME_URI . '/assets/dist/';
 	$handle   = 'cafe24-' . $entry;
+	$deps     = array();
+
+	// Staff/admin SPA on the public /staff/ route still needs the native Media Library.
+	if ( 'staff' === $entry && current_user_can( 'upload_files' ) ) {
+		wp_enqueue_media();
+		$deps[] = 'jquery';
+	}
 
 	foreach ( $assets['css'] as $index => $css_file ) {
 		wp_enqueue_style(
@@ -134,7 +141,7 @@ function cafe24_theme_enqueue_entry( string $entry, array $bootstrap ): void {
 	wp_enqueue_script(
 		$handle,
 		$base_uri . ltrim( $assets['js'], '/' ),
-		array(),
+		$deps,
 		CAFE24_THEME_VERSION,
 		true
 	);

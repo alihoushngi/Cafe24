@@ -42,7 +42,7 @@ function php(code) {
    return r.fulfill({json:{data:cats,meta:{total_pages:1}}});
   });
   await page.goto('http://localhost:8080/staff/');
-  await page.getByRole('button',{name:'کاتالوگ',exact:true}).click();
+  await page.getByRole('button',{name:'غذاها',exact:true}).click();
   await page.getByRole('button',{name:'افزودن محصول جدید',exact:true}).waitFor();
   assert.equal(await page.locator('.c24-table tbody tr').count(),125);
   assert(await page.locator('.c24-table-scroll').evaluate(e=>{e.scrollLeft=-10000;return e.scrollWidth>e.clientWidth && Math.abs(e.scrollLeft)>0 && document.documentElement.scrollWidth<=innerWidth}));

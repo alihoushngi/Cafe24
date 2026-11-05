@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, fetchCategories, fetchProducts, staffGet, type ApiError, type Envelope } from "@/api/client";
 import { useLocale } from "@/locale/LocaleContext";
-import { formatPriceToman } from "@/locale/format";
+import { formatNumber, formatPriceToman } from "@/locale/format";
 import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
 import { ProductCard } from "@/menu/ProductCard";
 import { menuCategories } from "@/menu/menuFeed";
 import type { PublicCategory } from "@/types/catalog";
 import "@/menu/menu.css";
 import { Input } from "@/ui/Input";
+import { QuantityControl } from "@/ui/QuantityControl";
 import { Skeleton } from "@/ui/Skeleton";
 import type { PublicProduct } from "@/types/catalog";
 
@@ -34,6 +36,7 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   async function load() {
     const soft = products.length > 0;
@@ -58,13 +61,40 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, []);
 
-  function add(p: PublicProduct) {
+  function qtyOf(productId: number): number {
+    return lines.filter((l) => l.product_id === productId).reduce((n, l) => n + l.quantity, 0);
+  }
+
+  function setProductQuantity(p: PublicProduct, quantity: number) {
     setSuccess("");
-    setLines(prev => {
-      const existing = prev.find(l => l.product_id === p.id);
-      if (existing) return prev.map(l => l.product_id === p.id ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l);
-      return [...prev, { product_id: p.id, quantity: 1, expected_unit_price_toman: p.price_toman, name: fa ? p.name_fa : p.name_en || p.name_fa, note: "" }];
+    setLines((prev) => {
+      const nextQty = Math.max(0, Math.min(99, Math.trunc(quantity)));
+      if (nextQty <= 0) return prev.filter((l) => l.product_id !== p.id);
+      const existing = prev.find((l) => l.product_id === p.id);
+      if (existing) return prev.map((l) => (l.product_id === p.id ? { ...l, quantity: nextQty } : l));
+      if (prev.length >= 50) return prev;
+      return [...prev, {
+        product_id: p.id,
+        quantity: nextQty,
+        expected_unit_price_toman: p.price_toman,
+        name: fa ? p.name_fa : p.name_en || p.name_fa,
+        note: "",
+      }];
     });
+  }
+
+  function add(p: PublicProduct) {
+    setProductQuantity(p, qtyOf(p.id) + 1);
+  }
+
+  function resetDraft() {
+    localStorage.removeItem(storage);
+    setPending(null);
+    setLines([]);
+    setNote("");
+    setReviewOpen(false);
+    setError("");
+    setSuccess("");
   }
 
   async function submit() {
@@ -78,29 +108,31 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
       const res = await apiFetch<Envelope<{ public_code: string; table_label: string }>>("staff/orders", {
         method: "POST", headers: { "Idempotency-Key": intent.key }, body: JSON.stringify(intent),
       }, { staff: true });
-      localStorage.removeItem(storage); setPending(null); setLines([]); setNote("");
+      localStorage.removeItem(storage); setPending(null); setLines([]); setNote(""); setReviewOpen(false);
       setSuccess(fa ? `سفارش ${res.data.public_code} برای میز ${res.data.table_label} ثبت شد` : `Order ${res.data.public_code} placed for table ${res.data.table_label}`);
       await onCreated();
     } catch (e) {
       const err = e as ApiError;
-      if (err.data?.status && err.data.status < 500 && err.code !== "idempotency_conflict") {
-        localStorage.removeItem(storage); setPending(null);
-      }
+      // Keep draft/pending on failure so the waiter can retry the same order.
       setError(err.message || (fa ? "پاسخ قطعی نرسید؛ همان سفارش را دوباره پیگیری کنید." : "No confirmed response. Retry this same order."));
     } finally { submitting.current = false; setBusy(false); }
   }
 
   const total = lines.reduce((sum, l) => sum + l.quantity * l.expected_unit_price_toman, 0);
+  const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
   const query = search.trim().toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک");
   const visible = products.filter(p => `${p.name_fa} ${p.name_en ?? ""}`.toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").includes(query));
-  return <section className="c24-stack" aria-label={fa ? "ثبت سفارش میز" : "Place table order"}>
+  const tableReady = tables.some((t) => String(t.id) === tableId);
+  const locked = busy || !!pending;
+
+  return <section className={`c24-stack c24-table-order${totalQty > 0 ? " c24-table-order--draft" : ""}`} aria-label={fa ? "ثبت سفارش میز" : "Place table order"}>
     <h2 className="c24-section-title">{fa ? "سفارش جدید برای میز" : "New table order"}</h2>
     {success && <p role="status" className="c24-lab-note">{success}</p>}
     {error && <p role="alert">{error}</p>}
     {pending && <p role="status">{fa ? "یک سفارش در انتظار تأیید است. برای جلوگیری از سفارش تکراری، ابتدا ثبت همین سفارش را پیگیری کنید." : "An order is awaiting confirmation. Retry this order before starting another."}</p>}
     <Button variant="ghost" disabled={busy || (loading && !products.length)} onClick={() => void load()}>{fa ? "تازه‌سازی میزها و منو" : "Refresh tables and menu"}</Button>
     <label className="c24-field"><span className="c24-field__label">{fa ? "میز سفارش" : "Order table"}</span>
-      <select className="c24-input" value={tableId} disabled={busy || !!pending} onChange={e => setTableId(e.target.value)}>
+      <select className="c24-input" value={tableId} disabled={locked} onChange={e => setTableId(e.target.value)}>
         <option value="">{fa ? "میز را انتخاب کنید" : "Choose a table"}</option>
         {tables.map(t => <option key={t.id} value={t.id}>{fa ? "میز" : "Table"} {t.label.replace(/^میز\s+/, "")}</option>)}
       </select>
@@ -113,23 +145,77 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     {visible.length ? (
       <div className="c24-customer c24-staff-menu" aria-busy={loading || undefined}>{categories.map(category => {
         const items = visible.filter(p => (categories.find(c => c.id === p.primary_category_id && p.categories.includes(c.id)) || categories.find(c => p.categories.includes(c.id)))?.id === category.id);
-        return items.length ? <section key={category.id} className="c24-menu-group"><h3>{category.name_fa}</h3><ul className="c24-product-grid">{items.map(p => <li key={p.id}><ProductCard product={p}><Button className="c24-card-add" disabled={!p.available || !tableId || busy || !!pending || (lines.length >= 50 && !lines.some(l => l.product_id === p.id))} onClick={() => add(p)}>{p.available ? `افزودن (${lines.filter(l => l.product_id === p.id).reduce((n,l) => n + l.quantity, 0).toLocaleString("fa-IR")})` : "ناموجود"}</Button></ProductCard></li>)}</ul></section> : null;
+        return items.length ? <section key={category.id} className="c24-menu-group"><h3>{category.name_fa}</h3><ul className="c24-product-grid">{items.map(p => {
+          const qty = qtyOf(p.id);
+          const disabledCard = !p.available || !tableId || locked || (lines.length >= 50 && qty === 0);
+          return <li key={p.id}><ProductCard product={p}>{qty > 0 ? (
+            <QuantityControl
+              value={qty}
+              min={0}
+              max={99}
+              disabled={disabledCard}
+              label={fa ? `تعداد ${p.name_fa}` : `${p.name_fa} quantity`}
+              decreaseLabel={fa ? `کم کردن ${p.name_fa}` : `Decrease ${p.name_fa}`}
+              increaseLabel={fa ? `افزودن ${p.name_fa}` : `Increase ${p.name_fa}`}
+              onChange={(next) => setProductQuantity(p, next)}
+            />
+          ) : (
+            <Button className="c24-card-add" disabled={disabledCard || !p.available} onClick={() => add(p)}>{p.available ? (fa ? "افزودن" : "Add") : (fa ? "ناموجود" : "Unavailable")}</Button>
+          )}</ProductCard></li>;
+        })}</ul></section> : null;
       })}</div>
     ) : null}
-    <h3 className="c24-section-title">{fa ? "فهرست سفارش" : "Order summary"}</h3>
-    <ul className="c24-cart-list">{lines.map(l => <li key={l.product_id} className="c24-stack c24-lab-note">
-      <strong>{l.name}</strong>
-      <div className="c24-row">
-        <Input type="number" min={1} max={99} step={1} label={fa ? `تعداد ${l.name}` : `${l.name} quantity`} value={l.quantity} disabled={busy || !!pending} onChange={e => setLines(prev => prev.map(x => x.product_id === l.product_id ? { ...x, quantity: Math.max(1, Math.min(99, Math.trunc(Number(e.target.value) || 1))) } : x))} />
-        <Button variant="ghost" disabled={busy || !!pending} onClick={() => setLines(prev => prev.filter(x => x.product_id !== l.product_id))}>{fa ? `حذف ${l.name}` : `Remove ${l.name}`}</Button>
+
+    {totalQty > 0 ? (
+      <div className="c24-order-sticky" role="region" aria-label={fa ? "خلاصه سفارش" : "Order summary"}>
+        <div className="c24-order-sticky__meta">
+          <strong>{fa ? `${formatNumber(locale, totalQty)} قلم` : `${formatNumber(locale, totalQty)} items`}</strong>
+          <span>{formatPriceToman(locale, total)}</span>
+        </div>
+        <Button type="button" disabled={!pending && (!tableReady || !lines.length)} onClick={() => setReviewOpen(true)}>
+          {fa ? "مشاهده جزئیات و ثبت سفارش" : "Review and place order"}
+        </Button>
       </div>
-      <Input label={fa ? `یادداشت ${l.name}` : `${l.name} note`} maxLength={300} value={l.note} disabled={busy || !!pending} onChange={e => setLines(prev => prev.map(x => x.product_id === l.product_id ? { ...x, note: e.target.value } : x))} />
-      <p>{formatPriceToman(locale, l.expected_unit_price_toman * l.quantity)}</p>
-    </li>)}</ul>
-    <Input label={fa ? "یادداشت سفارش" : "Order note"} maxLength={1000} value={note} disabled={busy || !!pending} onChange={e => setNote(e.target.value)} />
-    <strong>{fa ? "مجموع" : "Total"}: {formatPriceToman(locale, total)}</strong>
-    <Button loading={busy} disabled={!pending && (!lines.length || !tables.some(t => String(t.id) === tableId))} onClick={() => void submit()}>
-      {pending ? (fa ? "پیگیری ثبت همین سفارش" : "Retry this order") : (fa ? `ثبت سفارش میز ${tables.find(t => String(t.id) === tableId)?.label ?? "—"}` : `Place order · table ${tables.find(t => String(t.id) === tableId)?.label ?? "—"}`)}
-    </Button>
+    ) : null}
+
+    <Dialog
+      open={reviewOpen}
+      variant="sheet"
+      title={fa ? "بازبینی و ثبت سفارش" : "Review order"}
+      closeLabel={fa ? "بستن" : "Close"}
+      onClose={() => setReviewOpen(false)}
+      actions={
+        <div className="c24-stack">
+          <Button loading={busy} disabled={!pending && (!lines.length || !tableReady)} onClick={() => void submit()}>
+            {pending ? (fa ? "پیگیری ثبت همین سفارش" : "Retry this order") : (fa ? `ثبت سفارش میز ${tables.find(t => String(t.id) === tableId)?.label ?? "—"}` : `Place order · table ${tables.find(t => String(t.id) === tableId)?.label ?? "—"}`)}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={resetDraft}>{fa ? "پاک‌کردن پیش‌نویس" : "Clear draft"}</Button>
+        </div>
+      }
+    >
+      <ul className="c24-cart-list">{lines.map(l => <li key={l.product_id} className="c24-stack c24-lab-note">
+        <strong>{l.name}</strong>
+        <div className="c24-row">
+          <QuantityControl
+            value={l.quantity}
+            min={0}
+            max={99}
+            disabled={locked}
+            label={fa ? `تعداد ${l.name}` : `${l.name} quantity`}
+            decreaseLabel={fa ? `کم کردن ${l.name}` : `Decrease ${l.name}`}
+            increaseLabel={fa ? `افزودن ${l.name}` : `Increase ${l.name}`}
+            onChange={(q) => setLines((prev) => {
+              if (q <= 0) return prev.filter((x) => x.product_id !== l.product_id);
+              return prev.map((x) => x.product_id === l.product_id ? { ...x, quantity: q } : x);
+            })}
+          />
+        </div>
+        <Input label={fa ? `یادداشت ${l.name}` : `${l.name} note`} maxLength={300} value={l.note} disabled={locked} onChange={e => setLines(prev => prev.map(x => x.product_id === l.product_id ? { ...x, note: e.target.value } : x))} />
+        <p>{formatPriceToman(locale, l.expected_unit_price_toman * l.quantity)}</p>
+      </li>)}</ul>
+      <Input label={fa ? "یادداشت سفارش" : "Order note"} maxLength={1000} value={note} disabled={locked} onChange={e => setNote(e.target.value)} />
+      <strong>{fa ? "مجموع" : "Total"}: {formatPriceToman(locale, total)}</strong>
+      {error && <p role="alert">{error}</p>}
+    </Dialog>
   </section>;
 }

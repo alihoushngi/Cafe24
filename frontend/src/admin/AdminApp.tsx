@@ -440,7 +440,7 @@ img{width:280px;height:280px}
     { id: "live", fa: "سفارش‌ها و فراخوان‌های زنده", en: "Live orders & calls" },
     { id: "dashboard", fa: "آمار", en: "Dashboard" },
     { id: "categories", fa: "دسته‌بندی‌ها", en: "Categories" },
-    { id: "catalog", fa: "کاتالوگ", en: "Catalog" },
+    { id: "catalog", fa: "غذاها", en: "Foods" },
     { id: "tables", fa: "میز و QR", en: "Tables" },
     { id: "orders", fa: "سفارش و تسویه", en: "Orders" },
     { id: "reviews", fa: "نظرات", en: "Reviews" },

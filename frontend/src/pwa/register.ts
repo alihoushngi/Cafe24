@@ -5,10 +5,22 @@ export type PushUiState =
   | "default"
   | "denied"
   | "granted"
-  | "subscribed";
+  | "subscribed"
+  | "auth_expired"
+  | "error";
+
+/** Android System WebView clients (APK) lack reliable background Web Push. */
+export function isAndroidWebView(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /; wv\)/i.test(ua) || /\bwv\b/i.test(ua);
+}
 
 export function pushPermissionState(): PushUiState {
   if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
+    return "unsupported";
+  }
+  if (isAndroidWebView() || !("PushManager" in window)) {
     return "unsupported";
   }
   const p = Notification.permission;
@@ -39,45 +51,116 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return out;
 }
 
-export async function subscribeStaffPush(): Promise<"subscribed" | PushUiState | "error"> {
-  const state = pushPermissionState();
-  if (state === "unsupported") return "unsupported";
-  if (state === "denied") return "denied";
-
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    return permission === "denied" ? "denied" : "default";
-  }
-
-  const reg = await registerCafe24ServiceWorker();
-  if (!reg) return "error";
-
+async function postSubscription(sub: PushSubscription): Promise<"ok" | "auth_expired" | "error"> {
   try {
-    const cfg = await staffGet<{ vapid_public_key: string | null; enabled: boolean }>(
-      "staff/push-config",
-    );
-    if (!cfg.data.enabled || !cfg.data.vapid_public_key) {
-      return "unsupported";
+    const json = sub.toJSON();
+    await staffMutate("staff/push-subscriptions", "POST", {
+      endpoint: json.endpoint,
+      keys: json.keys,
+    });
+    return "ok";
+  } catch (e) {
+    const err = e as ApiError;
+    if (err.data?.status === 401 || err.code === "auth_required" || err.code === "session_expired") {
+      return "auth_expired";
     }
-    const keyBytes = urlBase64ToUint8Array(cfg.data.vapid_public_key);
-    const sub = await reg.pushManager.subscribe({
+    return "error";
+  }
+}
+
+async function ensurePushSubscription(
+  reg: ServiceWorkerRegistration,
+): Promise<{ state: PushUiState; sub: PushSubscription | null }> {
+  const cfg = await staffGet<{ vapid_public_key: string | null; enabled: boolean }>("staff/push-config");
+  if (!cfg.data.enabled || !cfg.data.vapid_public_key) {
+    return { state: "unsupported", sub: null };
+  }
+  const keyBytes = urlBase64ToUint8Array(cfg.data.vapid_public_key);
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: keyBytes.buffer.slice(
         keyBytes.byteOffset,
         keyBytes.byteOffset + keyBytes.byteLength,
       ) as ArrayBuffer,
     });
-    const json = sub.toJSON();
-    await staffMutate("staff/push-subscriptions", "POST", {
-      endpoint: json.endpoint,
-      keys: json.keys,
-    });
-    return "subscribed";
+  }
+  const posted = await postSubscription(sub);
+  if (posted === "auth_expired") return { state: "auth_expired", sub };
+  if (posted === "error") return { state: "error", sub };
+  return { state: "subscribed", sub };
+}
+
+/**
+ * Restore real subscription state without prompting for permission.
+ * Never treats localStorage as proof of notifications.
+ */
+export async function restoreStaffPushState(): Promise<PushUiState> {
+  const permission = pushPermissionState();
+  if (permission === "unsupported" || permission === "denied" || permission === "default") {
+    return permission;
+  }
+  const reg = await registerCafe24ServiceWorker();
+  if (!reg?.pushManager) return "unsupported";
+  try {
+    const existing = await reg.pushManager.getSubscription();
+    if (!existing) {
+      // Permission already granted: quietly recreate and reconcile with the server.
+      const result = await ensurePushSubscription(reg);
+      return result.state === "subscribed" ? "subscribed" : result.state === "auth_expired" ? "auth_expired" : "granted";
+    }
+    const posted = await postSubscription(existing);
+    if (posted === "ok") return "subscribed";
+    if (posted === "auth_expired") return "auth_expired";
+    return "granted";
+  } catch {
+    return "granted";
+  }
+}
+
+/** User-gesture activation path. Requests permission only when still undecided. */
+export async function subscribeStaffPush(): Promise<PushUiState> {
+  const state = pushPermissionState();
+  if (state === "unsupported") return "unsupported";
+  if (state === "denied") return "denied";
+
+  if (Notification.permission === "default") {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      return permission === "denied" ? "denied" : "default";
+    }
+  } else if (Notification.permission !== "granted") {
+    return Notification.permission === "denied" ? "denied" : "default";
+  }
+
+  const reg = await registerCafe24ServiceWorker();
+  if (!reg?.pushManager) return "unsupported";
+
+  try {
+    const result = await ensurePushSubscription(reg);
+    return result.state;
   } catch (e) {
     const err = e as ApiError;
-    if (err.code) return "error";
+    if (err.data?.status === 401 || err.code === "auth_required") return "auth_expired";
     return "error";
   }
+}
+
+export function pushStatusLabel(locale: "fa" | "en", state: PushUiState): string {
+  if (state === "subscribed") {
+    return locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled";
+  }
+  if (state === "denied") {
+    return locale === "fa" ? "مجوز اعلان رد شده است" : "Notification permission denied";
+  }
+  if (state === "unsupported") {
+    return locale === "fa" ? "اعلان پس‌زمینه در این برنامه پشتیبانی نمی‌شود" : "Background notifications unsupported here";
+  }
+  if (state === "auth_expired") {
+    return locale === "fa" ? "برای اعلان دوباره وارد شوید" : "Sign in again for notifications";
+  }
+  return locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications";
 }
 
 export function onlineBannerText(locale: "fa" | "en", online: boolean): string | null {

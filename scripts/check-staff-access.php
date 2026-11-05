@@ -24,6 +24,9 @@ try {
 	foreach ( Capabilities::all() as $cap ) { verify_access( user_can( $waiter, $cap ), 'waiter default ' . $cap ); }
 	verify_access( ! user_can( $waiter, 'manage_options' ) && ! user_can( $waiter, 'edit_users' ) && ! user_can( $waiter, 'install_plugins' ), 'no WordPress administrator privilege' );
 	verify_access( user_can( $waiter, 'upload_files' ), 'catalog permits native image picker' );
+	wp_set_current_user( $id );
+	$query = apply_filters( 'ajax_query_attachments_args', array( 'author' => $id, 'post_mime_type' => 'image' ) );
+	verify_access( empty( $query['author'] ), 'catalog media library lists shared images' );
 	verify_access( Admin_Page::login_redirect( '', '', $waiter ) === admin_url( 'admin.php?page=cafe24' ), 'waiter login opens cafe dashboard' );
 	verify_access( Admin_Page::login_redirect( '', '', $admin ) === admin_url( 'admin.php?page=cafe24' ), 'admin login opens cafe dashboard' );
 	wp_set_current_user( $admin->ID );
@@ -37,6 +40,8 @@ try {
 	foreach ( Capabilities::all() as $cap ) { verify_access( user_can( $waiter, $cap ) === in_array( $cap, $enabled, true ), 'per-user access retained after role sync ' . $cap ); }
 	verify_access( ! user_can( $waiter, 'upload_files' ), 'catalog revocation removes derived media permission' );
 	wp_set_current_user( $id );
+	$restricted = apply_filters( 'ajax_query_attachments_args', array( 'author' => $id, 'post_mime_type' => 'image' ) );
+	verify_access( isset( $restricted['author'] ) && (int) $restricted['author'] === $id, 'revoked catalog keeps media author filter' );
 	$_SERVER['HTTP_X_WP_NONCE'] = wp_create_nonce( 'wp_rest' );
 	foreach ( array( 'admin/products', 'admin/tables', 'admin/reports/summary', 'admin/reviews', 'admin/settings' ) as $route ) {
 		$response = rest_do_request( new WP_REST_Request( 'GET', '/cafe24/v1/' . $route ) );

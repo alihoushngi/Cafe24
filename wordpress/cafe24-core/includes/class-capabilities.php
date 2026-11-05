@@ -64,12 +64,35 @@ final class Capabilities {
 		return ! empty( self::current() ) || current_user_can( 'manage_options' ) || in_array( 'waiter', wp_get_current_user()->roles, true );
 	}
 
-	/** Catalog access includes WordPress's native image picker, without admin access. */
+	/**
+	 * Catalog permission unlocks WordPress Media Library upload/select for product images.
+	 * Does not grant manage_options or other admin capabilities.
+	 *
+	 * @param array<string,bool> $allcaps All caps.
+	 * @param array<int,string>  $caps    Required caps.
+	 * @param array<int,mixed>   $args    Capability check args.
+	 * @param \WP_User           $user    User under check.
+	 * @return array<string,bool>
+	 */
 	public static function media_access( array $allcaps, array $caps, array $args, $user ): array {
-		if ( in_array( 'waiter', $user->roles, true ) && ! empty( $allcaps[self::MANAGE_CATALOG] ) ) {
+		unset( $caps, $args, $user );
+		if ( ! empty( $allcaps[ self::MANAGE_CATALOG ] ) ) {
 			$allcaps['upload_files'] = true;
 		}
 		return $allcaps;
+	}
+
+	/**
+	 * Let catalog staff browse existing image attachments (not only their own uploads).
+	 *
+	 * @param array<string,mixed> $query Attachment query args.
+	 * @return array<string,mixed>
+	 */
+	public static function media_library_query( array $query ): array {
+		if ( current_user_can( self::MANAGE_CATALOG ) ) {
+			unset( $query['author'] );
+		}
+		return $query;
 	}
 
 	/**

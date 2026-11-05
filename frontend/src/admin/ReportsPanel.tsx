@@ -1,7 +1,8 @@
-import { PersianDateInput } from "@/ui/PersianDateInput";
+import { PersianCalendarField } from "@/ui/PersianCalendarField";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatNumber, formatPriceToman, utcToTehranInput, tehranInputToUtc } from "@/locale/format";
+import { tehranInputToPersian } from "@/locale/persianDate";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
@@ -54,20 +55,29 @@ export function ReportsPanel({ tables }: Props) {
   const { locale, t } = useLocale();
   const { pushToast } = useToast();
   const initial = useMemo(() => tehranTodayRange(), []);
-  const [from, setFrom] = useState(utcToTehranInput(initial.from));
-  const [to, setTo] = useState(utcToTehranInput(initial.to));
+  const initialFrom = utcToTehranInput(initial.from);
+  const initialTo = utcToTehranInput(initial.to);
+  const [draftFrom, setDraftFrom] = useState(initialFrom);
+  const [draftTo, setDraftTo] = useState(initialTo);
+  const [appliedFrom, setAppliedFrom] = useState(initialFrom);
+  const [appliedTo, setAppliedTo] = useState(initialTo);
   const [tableId, setTableId] = useState("");
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [products, setProducts] = useState<ProductsReport | null>(null);
   const [hourly, setHourly] = useState<HourlyRow[]>([]);
 
-  const load = useCallback(async () => {
+  const draftDirty = draftFrom !== appliedFrom || draftTo !== appliedTo;
+
+  const load = useCallback(async (fromInput: string, toInput: string) => {
     setLoading(true);
     setError(null);
     try {
-      const q = new URLSearchParams({ from: tehranInputToUtc(from), to: tehranInputToUtc(to) });
+      const fromUtc = tehranInputToUtc(fromInput);
+      const toUtc = tehranInputToUtc(toInput);
+      const q = new URLSearchParams({ from: fromUtc, to: toUtc });
       if (tableId) q.set("table_id", tableId);
       const [s, p, h] = await Promise.all([
         staffGet<Summary>(`admin/reports/summary?${q}`),
@@ -83,15 +93,34 @@ export function ReportsPanel({ tables }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [from, to, tableId]);
+  }, [tableId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(appliedFrom, appliedTo);
+    // Initial + table filter only; draft date edits do not fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId]);
+
+  function applyRange() {
+    const fromUtc = tehranInputToUtc(draftFrom);
+    const toUtc = tehranInputToUtc(draftTo);
+    if (!fromUtc || !toUtc) {
+      setRangeError(locale === "fa" ? "تاریخ یا ساعت نامعتبر است" : "Invalid date or time");
+      return;
+    }
+    if (Date.parse(fromUtc) >= Date.parse(toUtc)) {
+      setRangeError(locale === "fa" ? "بازه وارونه است؛ «از» باید قبل از «تا» باشد" : "Reversed range: from must be before to");
+      return;
+    }
+    setRangeError(null);
+    setAppliedFrom(draftFrom);
+    setAppliedTo(draftTo);
+    void load(draftFrom, draftTo);
+  }
 
   async function downloadCsv(type: "summary" | "products" | "hourly") {
     try {
-      const q = new URLSearchParams({ from: tehranInputToUtc(from), to: tehranInputToUtc(to), type });
+      const q = new URLSearchParams({ from: tehranInputToUtc(appliedFrom), to: tehranInputToUtc(appliedTo), type });
       if (tableId) q.set("table_id", tableId);
       const nonce = window.cafe24Bootstrap?.nonce ?? "";
       const res = await fetch(apiUrl(`admin/reports/export?${q}`), {
@@ -130,18 +159,18 @@ export function ReportsPanel({ tables }: Props) {
           ? "بازه از نیمه‌شب تهران (از شامل، تا غیرشامل). فروش فقط از تسویه؛ محبوبیت فقط سفارش‌های سروشده."
           : "Range uses Tehran midnight (from inclusive, to exclusive). Sales from settlements only; popularity from served orders."}
       </p>
-      <div className="c24-row">
-        <PersianDateInput
-          label={locale === "fa" ? "از (شمسی، تهران)" : "From (Persian, Tehran)"}
-
-          value={from}
-          onChange={(value) => setFrom(value)}
+      <div className="c24-stack c24-report-filters">
+        <PersianCalendarField
+          label={locale === "fa" ? "از تاریخ (شمسی، تهران)" : "From date (Persian, Tehran)"}
+          timeLabel={locale === "fa" ? "ساعت شروع" : "Start time"}
+          value={draftFrom}
+          onChange={setDraftFrom}
         />
-        <PersianDateInput
-          label={locale === "fa" ? "تا (شمسی، تهران)" : "To (Persian, Tehran)"}
-
-          value={to}
-          onChange={(value) => setTo(value)}
+        <PersianCalendarField
+          label={locale === "fa" ? "تا تاریخ (شمسی، تهران)" : "To date (Persian, Tehran)"}
+          timeLabel={locale === "fa" ? "ساعت پایان" : "End time"}
+          value={draftTo}
+          onChange={setDraftTo}
         />
         {window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? <label className="c24-field">
           <span className="c24-field__label">{locale === "fa" ? "میز" : "Table"}</span>
@@ -154,9 +183,13 @@ export function ReportsPanel({ tables }: Props) {
             ))}
           </select>
         </label> : <Input label={locale === "fa" ? "شناسه میز (خالی: همه)" : "Table ID (empty: all)"} type="number" min="1" value={tableId} onChange={e => setTableId(e.target.value)} />}
-        <Button variant="secondary" onClick={() => void load()}>
-          {t("retry")}
-        </Button>
+        <Button onClick={applyRange}>نمایش آمار در این تاریخ</Button>
+        {rangeError ? <p role="alert">{rangeError}</p> : null}
+        <p className="c24-muted" role="status">
+          {locale === "fa" ? "بازه نمایش‌داده‌شده: " : "Displayed range: "}
+          {tehranInputToPersian(appliedFrom)} — {tehranInputToPersian(appliedTo)}
+          {draftDirty ? (locale === "fa" ? " (پیش‌نویس اعمال نشده)" : " (unapplied draft)") : ""}
+        </p>
       </div>
       <div className="c24-row">
         <Button variant="secondary" onClick={() => void downloadCsv("summary")}>
@@ -175,7 +208,7 @@ export function ReportsPanel({ tables }: Props) {
         <ErrorState
           title={t("errorTitle")}
           body={error}
-          action={<Button onClick={() => void load()}>{t("retry")}</Button>}
+          action={<Button onClick={() => void load(appliedFrom, appliedTo)}>{t("retry")}</Button>}
         />
       ) : null}
       {error && summary ? <p className="c24-lab-note" role="status">{error}</p> : null}
@@ -276,10 +309,9 @@ export function ReportsPanel({ tables }: Props) {
                       {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(`${row.day}T12:00:00+03:30`))} {formatNumber(locale, row.hour)}:00
                     </span>
                     <div
+                      className="c24-hourly-bar"
                       style={{
-                        height: "0.75rem",
                         width: `${Math.max(4, (row.count / maxHourly) * 100)}%`,
-                        background: "var(--color-primary)", borderRadius: "8px",
                       }}
                     />
                     <span>{formatNumber(locale, row.count)}</span>

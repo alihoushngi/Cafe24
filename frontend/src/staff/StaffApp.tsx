@@ -18,8 +18,11 @@ import { staffGet, staffMutate, type ApiError } from "@/api/client";
 import { TableOrder } from "./TableOrder";
 import {
   pushPermissionState,
+  pushStatusLabel,
   registerCafe24ServiceWorker,
+  restoreStaffPushState,
   subscribeStaffPush,
+  type PushUiState,
 } from "@/pwa/register";
 
 type FeedOrder = {
@@ -112,14 +115,18 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [pushState, setPushState] = useState(pushPermissionState);
+  const [pushState, setPushState] = useState<PushUiState>(pushPermissionState);
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
     void registerCafe24ServiceWorker();
-    setPushState(pushPermissionState());
+    let cancelled = false;
+    void restoreStaffPushState().then((state) => {
+      if (!cancelled) setPushState(state);
+    });
+    return () => { cancelled = true; };
   }, []);
 
   const loadSnapshot = useCallback(async (opts?: { quiet?: boolean }) => {
@@ -415,10 +422,12 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
         <button
           type="button"
           className="c24-sheet-row"
+          disabled={pushState === "subscribed" || pushState === "unsupported" || pushState === "denied"}
           onClick={() => {
+            if (pushState === "subscribed" || pushState === "unsupported" || pushState === "denied") return;
             void (async () => {
               const result = await subscribeStaffPush();
-              setPushState(result === "subscribed" ? "subscribed" : pushPermissionState());
+              setPushState(result);
               if (result === "subscribed") {
                 pushToast(
                   locale === "fa" ? "اعلان فعال شد" : "Notifications enabled",
@@ -436,7 +445,7 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
           }}
         >
           <MenuIcon name="bell" />
-          <span>{pushState === "subscribed" ? (locale === "fa" ? "اعلان گوشی فعال است" : "Phone notifications enabled") : (locale === "fa" ? "فعال‌سازی اعلان گوشی" : "Enable phone notifications")}</span>
+          <span>{pushStatusLabel(locale === "fa" ? "fa" : "en", pushState)}</span>
         </button>
       </nav>
   );

@@ -2,6 +2,7 @@ import { categoryImage } from "@/menu/categoryImage";
 import { useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman, stateLabel } from "@/locale/format";
+import { parsePriceInput, priceHelperText } from "@/locale/priceWords";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { Dialog } from "@/ui/Dialog";
@@ -143,12 +144,19 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
   async function saveProduct() {
     setBusy(true);
     setFieldErrors([]);
+    const price = parsePriceInput(form.price_toman);
+    if (price.status !== "ok") {
+      setFieldErrors(["price_toman"]);
+      pushToast(locale === "fa" ? "قیمت نامعتبر است" : "Invalid price", "danger");
+      setBusy(false);
+      return;
+    }
     const body: Record<string, unknown> = {
       name_fa: form.name_fa,
       name_en: form.name_en.trim() === "" ? null : form.name_en,
       description_fa: form.description_fa || null,
       description_en: form.description_en.trim() === "" ? null : form.description_en,
-      price_toman: Number(form.price_toman),
+      price_toman: price.value,
       quantity_limit: form.quantity_limit === "" ? null : Number(form.quantity_limit),
       sort_order: form.sort_order,
       available: form.available,
@@ -283,6 +291,10 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
         inputMode="numeric"
         value={form.price_toman}
         onChange={(e) => setForm((f) => ({ ...f, price_toman: e.target.value }))}
+        hint={priceHelperText(form.price_toman)}
+        {...(fieldErrors.includes("price_toman")
+          ? { error: locale === "fa" ? "قیمت نامعتبر است" : "Invalid price" }
+          : {})}
       />
       <Input type="number" min={1} max={99} label="سقف تعداد مشتری (خالی: سقف کلی)" value={form.quantity_limit} onChange={e => setForm(f => ({ ...f, quantity_limit: e.target.value }))} />
       <Input type="number" label={locale === "fa" ? "ترتیب نمایش محصول" : "Product sort order"} value={form.sort_order} onChange={e => setForm(f => ({ ...f, sort_order: Number(e.target.value) }))} />
@@ -364,8 +376,8 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
           }}
         >
           {locale === "fa"
-            ? `تصویر اصلی (${form.image_id ?? "—"})`
-            : `Featured (${form.image_id ?? "—"})`}
+            ? `انتخاب تصویر اصلی (${form.image_id ?? "—"})`
+            : `Choose featured image (${form.image_id ?? "—"})`}
         </Button>
         <Button
           variant="secondary"
@@ -382,8 +394,8 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
           }}
         >
           {locale === "fa"
-            ? `گالری (${form.gallery_ids.length})`
-            : `Gallery (${form.gallery_ids.length})`}
+            ? `ایجاد گالری محصول (${form.gallery_ids.length})`
+            : `Create product gallery (${form.gallery_ids.length})`}
         </Button>
         {form.image_id ? <Button variant="ghost" onClick={() => setForm(f => ({ ...f, image_id: null }))}>{locale === "fa" ? "حذف تصویر اصلی" : "Remove featured image"}</Button> : null}
         {form.gallery_ids.length ? <Button variant="ghost" onClick={() => setForm(f => ({ ...f, gallery_ids: [] }))}>{locale === "fa" ? "پاک‌کردن گالری" : "Clear gallery"}</Button> : null}

@@ -39,6 +39,7 @@ final class Plugin {
 		Login::register();
 		Capabilities::maybe_install();
 		add_filter( 'user_has_cap', array( Capabilities::class, 'media_access' ), 10, 4 );
+		add_filter( 'ajax_query_attachments_args', array( Capabilities::class, 'media_library_query' ) );
 		Settings::maybe_install();
 		Migrator::maybe_migrate();
 
