@@ -33,6 +33,12 @@ type ProductsReport = {
 
 type HourlyRow = { day: string; hour: number; count: number };
 
+type FilterSnapshot = {
+  from: string;
+  to: string;
+  tableId: string;
+};
+
 type Props = {
   tables: Array<{ id: number; label: string }>;
 };
@@ -59,9 +65,10 @@ export function ReportsPanel({ tables }: Props) {
   const initialTo = utcToTehranInput(initial.to);
   const [draftFrom, setDraftFrom] = useState(initialFrom);
   const [draftTo, setDraftTo] = useState(initialTo);
+  const [draftTableId, setDraftTableId] = useState("");
   const [appliedFrom, setAppliedFrom] = useState(initialFrom);
   const [appliedTo, setAppliedTo] = useState(initialTo);
-  const [tableId, setTableId] = useState("");
+  const [appliedTableId, setAppliedTableId] = useState("");
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,22 +76,23 @@ export function ReportsPanel({ tables }: Props) {
   const [products, setProducts] = useState<ProductsReport | null>(null);
   const [hourly, setHourly] = useState<HourlyRow[]>([]);
   const requestSeq = useRef(0);
-  const appliedRef = useRef({ from: initialFrom, to: initialTo });
-  /** Last requested range (may be unapplied on failure); used only for Retry. */
-  const attemptRef = useRef({ from: initialFrom, to: initialTo });
+  const appliedRef = useRef<FilterSnapshot>({ from: initialFrom, to: initialTo, tableId: "" });
+  /** Last requested filter set (may be unapplied on failure); used only for Retry. */
+  const attemptRef = useRef<FilterSnapshot>({ from: initialFrom, to: initialTo, tableId: "" });
 
-  const draftDirty = draftFrom !== appliedFrom || draftTo !== appliedTo;
+  const draftDirty =
+    draftFrom !== appliedFrom || draftTo !== appliedTo || draftTableId !== appliedTableId;
 
-  const load = useCallback(async (fromInput: string, toInput: string) => {
+  const load = useCallback(async (fromInput: string, toInput: string, tableInput: string) => {
     const seq = ++requestSeq.current;
-    attemptRef.current = { from: fromInput, to: toInput };
+    attemptRef.current = { from: fromInput, to: toInput, tableId: tableInput };
     setLoading(true);
     setError(null);
     try {
       const fromUtc = tehranInputToUtc(fromInput);
       const toUtc = tehranInputToUtc(toInput);
       const q = new URLSearchParams({ from: fromUtc, to: toUtc });
-      if (tableId) q.set("table_id", tableId);
+      if (tableInput) q.set("table_id", tableInput);
       const [s, p, h] = await Promise.all([
         staffGet<Summary>(`admin/reports/summary?${q}`),
         staffGet<ProductsReport>(`admin/reports/products?${q}`),
@@ -96,7 +104,8 @@ export function ReportsPanel({ tables }: Props) {
       setHourly(Array.isArray(h.data) ? h.data : []);
       setAppliedFrom(fromInput);
       setAppliedTo(toInput);
-      appliedRef.current = { from: fromInput, to: toInput };
+      setAppliedTableId(tableInput);
+      appliedRef.current = { from: fromInput, to: toInput, tableId: tableInput };
     } catch (e) {
       if (seq !== requestSeq.current) return;
       const err = e as ApiError;
@@ -104,13 +113,13 @@ export function ReportsPanel({ tables }: Props) {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [tableId]);
+  }, []);
 
   useEffect(() => {
-    void load(appliedRef.current.from, appliedRef.current.to);
+    void load(appliedRef.current.from, appliedRef.current.to, appliedRef.current.tableId);
   }, [load]);
 
-  function applyRange() {
+  function applyFilters() {
     const fromUtc = tehranInputToUtc(draftFrom);
     const toUtc = tehranInputToUtc(draftTo);
     if (!fromUtc || !toUtc) {
@@ -122,13 +131,23 @@ export function ReportsPanel({ tables }: Props) {
       return;
     }
     setRangeError(null);
-    void load(draftFrom, draftTo);
+    void load(draftFrom, draftTo, draftTableId);
+  }
+
+  function onTableDraftChange(next: string) {
+    setDraftTableId(next);
+    // Request the draft table immediately, but only commit it on success with the data.
+    void load(draftFrom, draftTo, next);
   }
 
   async function downloadCsv(type: "summary" | "products" | "hourly") {
     try {
-      const q = new URLSearchParams({ from: tehranInputToUtc(appliedFrom), to: tehranInputToUtc(appliedTo), type });
-      if (tableId) q.set("table_id", tableId);
+      const q = new URLSearchParams({
+        from: tehranInputToUtc(appliedFrom),
+        to: tehranInputToUtc(appliedTo),
+        type,
+      });
+      if (appliedTableId) q.set("table_id", appliedTableId);
       const nonce = window.cafe24Bootstrap?.nonce ?? "";
       const res = await fetch(apiUrl(`admin/reports/export?${q}`), {
         credentials: "same-origin",
@@ -154,6 +173,12 @@ export function ReportsPanel({ tables }: Props) {
     }
   }
 
+  const appliedTableLabel = appliedTableId
+    ? tables.find((tbl) => String(tbl.id) === appliedTableId)?.label ?? appliedTableId
+    : locale === "fa" ? "همه میزها" : "All tables";
+  const draftTableLabel = draftTableId
+    ? tables.find((tbl) => String(tbl.id) === draftTableId)?.label ?? draftTableId
+    : locale === "fa" ? "همه میزها" : "All tables";
   const maxHourly = Math.max(1, ...hourly.map((h) => h.count));
 
   return (
@@ -181,7 +206,12 @@ export function ReportsPanel({ tables }: Props) {
         />
         {window.cafe24Bootstrap?.capabilities?.includes("c24_manage_tables") ? <label className="c24-field">
           <span className="c24-field__label">{locale === "fa" ? "میز" : "Table"}</span>
-          <select className="c24-input" value={tableId} onChange={(e) => setTableId(e.target.value)}>
+          <select
+            className="c24-input"
+            value={draftTableId}
+            data-applied-table={appliedTableId}
+            onChange={(e) => onTableDraftChange(e.target.value)}
+          >
             <option value="">{locale === "fa" ? "همه میزها" : "All tables"}</option>
             {tables.map((tbl) => (
               <option key={tbl.id} value={String(tbl.id)}>
@@ -189,13 +219,22 @@ export function ReportsPanel({ tables }: Props) {
               </option>
             ))}
           </select>
-        </label> : <Input label={locale === "fa" ? "شناسه میز (خالی: همه)" : "Table ID (empty: all)"} type="number" min="1" value={tableId} onChange={e => setTableId(e.target.value)} />}
-        <Button onClick={applyRange}>نمایش آمار در این تاریخ</Button>
+        </label> : <Input
+          label={locale === "fa" ? "شناسه میز (خالی: همه)" : "Table ID (empty: all)"}
+          type="number"
+          min="1"
+          value={draftTableId}
+          onChange={(e) => onTableDraftChange(e.target.value)}
+        />}
+        <Button onClick={applyFilters}>نمایش آمار در این تاریخ</Button>
         {rangeError ? <p role="alert">{rangeError}</p> : null}
         <p className="c24-muted" role="status">
           {locale === "fa" ? "بازه نمایش‌داده‌شده: " : "Displayed range: "}
           {tehranInputToPersian(appliedFrom)} — {tehranInputToPersian(appliedTo)}
-          {draftDirty ? (locale === "fa" ? " (پیش‌نویس اعمال نشده)" : " (unapplied draft)") : ""}
+          {" · "}
+          {locale === "fa" ? "میز: " : "Table: "}
+          <span data-applied-table-label>{appliedTableLabel}</span>
+          {draftDirty ? (locale === "fa" ? ` (پیش‌نویس اعمال نشده: ${draftTableLabel})` : ` (unapplied draft: ${draftTableLabel})`) : ""}
         </p>
       </div>
       <div className="c24-row">
@@ -215,7 +254,13 @@ export function ReportsPanel({ tables }: Props) {
         <ErrorState
           title={t("errorTitle")}
           body={error}
-          action={<Button onClick={() => void load(attemptRef.current.from, attemptRef.current.to)}>{t("retry")}</Button>}
+          action={
+            <Button
+              onClick={() => void load(attemptRef.current.from, attemptRef.current.to, attemptRef.current.tableId)}
+            >
+              {t("retry")}
+            </Button>
+          }
         />
       ) : null}
       {error && summary ? <p className="c24-lab-note" role="status">{error}</p> : null}

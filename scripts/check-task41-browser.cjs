@@ -190,8 +190,8 @@ function php(code) {
       assert.doesNotMatch(reportAfterFail.label, /01:00/, "failed apply must not publish draft 01:00 range");
       assert.match(reportAfterFail.label, /پیش‌نویس اعمال نشده/, "draft dirty marker after failed apply");
       assert.equal(
-        reportAfterFail.label.replace(/\s*\(پیش‌نویس اعمال نشده\)/, ""),
-        reportBefore.label.replace(/\s*\(پیش‌نویس اعمال نشده\)/, ""),
+        reportAfterFail.label.replace(/\s*\(پیش‌نویس اعمال نشده(?::[^)]*)?\)/, ""),
+        reportBefore.label.replace(/\s*\(پیش‌نویس اعمال نشده(?::[^)]*)?\)/, ""),
         "failed apply must keep displayed range values",
       );
       await page.unroute("**/cafe24/v1/admin/reports/**");
@@ -248,9 +248,91 @@ function php(code) {
       await page.unroute("**/cafe24/v1/admin/reports/products**");
       await page.unroute("**/cafe24/v1/admin/reports/hourly**");
 
-      // R6: grid semantics + ArrowLeft moves focus off day 1.
+      // R1 table filter: failed/pending table change keeps applied snapshot for export/metrics.
+      let exportTableId = "unset";
+      let tableFail = false;
+      await page.route("**/cafe24/v1/admin/reports/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/export") || url.href.includes("/export?")) {
+          exportTableId = url.searchParams.get("table_id");
+          return route.fulfill({ status: 200, contentType: "text/csv", body: "ok\n" });
+        }
+        if (tableFail) {
+          return route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "unavailable", message: "TASK41_TABLE_FAIL", data: { status: 503 } }),
+          });
+        }
+        const table = url.searchParams.get("table_id") || "";
+        const metric = table ? 777 : 111;
+        if (url.pathname.endsWith("/summary") || url.href.includes("/summary?")) {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              data: {
+                order_count: metric,
+                item_count: 1,
+                ordered_total_toman: metric,
+                settled_sales_toman: metric,
+                settled_count: 1,
+              },
+            }),
+          });
+        }
+        if (url.pathname.endsWith("/products") || url.href.includes("/products?")) {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ data: { popular: [], least: [] } }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: [] }),
+        });
+      });
+      await page.getByRole("button", { name: "نمایش آمار در این تاریخ", exact: true }).click();
+      await page.waitForFunction(() => {
+        const text = document.querySelector(".c24-metrics")?.textContent || "";
+        return text.includes("111") || text.includes("۱۱۱");
+      });
+      const metricsAll = await page.locator(".c24-metrics").innerText();
+      tableFail = true;
+      const reportTableSelect = page.locator(".c24-report-filters select.c24-input");
+      assert.ok((await reportTableSelect.count()) > 0, "report table filter select required");
+      assert.ok((await reportTableSelect.locator("option").count()) > 1, "need at least one concrete table option");
+      await reportTableSelect.selectOption({ index: 1 });
+      await page.getByText("TASK41_TABLE_FAIL").waitFor();
+      const selectedDraft = await reportTableSelect.inputValue();
+      const appliedAttr = await reportTableSelect.getAttribute("data-applied-table");
+      assert.equal(appliedAttr, "", "failed table change must not commit applied table");
+      assert.notEqual(selectedDraft, "");
+      assert.equal(await page.locator(".c24-metrics").innerText(), metricsAll, "failed table change keeps prior metrics");
+      exportTableId = "unset";
+      await page.getByRole("button", { name: "خروجی CSV خلاصه", exact: true }).click();
+      await page.waitForTimeout(120);
+      assert.equal(exportTableId, null, "export must use applied table snapshot (all tables), not draft");
+      assert.match(
+        (await page.locator(".c24-report-filters [role='status']").innerText()),
+        /پیش‌نویس اعمال نشده/,
+      );
+      tableFail = false;
+      await reportTableSelect.selectOption({ index: 1 });
+      await page.waitForFunction(() => (document.querySelector(".c24-metrics")?.textContent || "").includes("777") || (document.querySelector(".c24-metrics")?.textContent || "").includes("۷۷۷"));
+      assert.equal(await reportTableSelect.getAttribute("data-applied-table"), await reportTableSelect.inputValue());
+      exportTableId = "unset";
+      await page.getByRole("button", { name: "خروجی CSV خلاصه", exact: true }).click();
+      await page.waitForTimeout(120);
+      assert.equal(exportTableId, await reportTableSelect.inputValue(), "successful table apply must export that table");
+      await page.unroute("**/cafe24/v1/admin/reports/**");
+
+      // R6: grid semantics, ArrowLeft, short-month clamp, Home/End, PageDown focus.
       await page.locator(".c24-persian-field button").first().click();
-      await page.locator(".c24-persian-cal__day").first().waitFor();
+      const cal = page.locator("dialog[open] .c24-persian-cal");
+      await cal.locator(".c24-persian-cal__day").first().waitFor();
       const gridRows = await page.locator('.c24-persian-cal__grid [role="row"]').count();
       assert.ok(gridRows >= 2, "calendar grid must expose role=row");
       const day = page.locator(".c24-persian-cal__day").first();
@@ -261,12 +343,65 @@ function php(code) {
         const el = document.activeElement;
         return {
           day: el?.getAttribute?.("data-day") || "",
-          text: el?.textContent || "",
           role: el?.getAttribute?.("role") || "",
         };
       });
       assert.notEqual(afterFocus.day, beforeDay, "ArrowLeft must move calendar focus");
       assert.equal(afterFocus.role, "gridcell");
+
+      for (let i = 0; i < 12 && (await cal.locator('[data-day="31"]').count()) === 0; i += 1) {
+        await cal.getByRole("button", { name: "ماه قبل", exact: true }).click();
+      }
+      assert.ok((await cal.locator('[data-day="31"]').count()) > 0, "need a 31-day month for clamp check");
+      await cal.locator('[data-day="31"]').focus();
+      for (let i = 0; i < 12 && (await cal.locator('[data-day="31"]').count()) !== 0; i += 1) {
+        await cal.getByRole("button", { name: "ماه بعد", exact: true }).click();
+      }
+      const tabbableAfterShortMonth = await cal.locator('[role="gridcell"][tabindex="0"]').count();
+      assert.equal(tabbableAfterShortMonth, 1, "short month must keep one roving tab stop");
+      const shortMonthDay = await cal.locator('[role="gridcell"][tabindex="0"]').getAttribute("data-day");
+      assert.ok(shortMonthDay && Number(shortMonthDay) <= 30);
+
+      await cal.locator('[data-day="10"]').focus();
+      await page.keyboard.press("Home");
+      const home = await page.evaluate(() => {
+        const el = document.activeElement;
+        const dayNum = Number(el?.getAttribute("data-day") || 0);
+        const column = el?.parentElement ? [...el.parentElement.children].indexOf(el) : -1;
+        return { day: dayNum, column, role: el?.getAttribute("role") };
+      });
+      assert.equal(home.role, "gridcell");
+      assert.equal(home.column, 0, "Home must land on the first column of the week row");
+
+      await cal.locator(`[data-day="${home.day}"]`).focus();
+      await page.keyboard.press("End");
+      const end = await page.evaluate(() => {
+        const el = document.activeElement;
+        const column = el?.parentElement ? [...el.parentElement.children].indexOf(el) : -1;
+        return { day: Number(el?.getAttribute("data-day") || 0), column, role: el?.getAttribute("role") };
+      });
+      assert.equal(end.role, "gridcell");
+      assert.ok(end.column === 6 || end.day >= home.day, "End must move to week end or last day of month");
+
+      await cal.locator('[data-day="10"]').focus();
+      await page.keyboard.press("PageDown");
+      await page.waitForTimeout(50);
+      const pageDown = await page.evaluate(() => ({
+        day: document.activeElement?.getAttribute("data-day"),
+        tag: document.activeElement?.tagName,
+        role: document.activeElement?.getAttribute("role"),
+      }));
+      assert.equal(pageDown.role, "gridcell", "PageDown must restore focus to a day cell");
+      assert.notEqual(pageDown.tag, "BODY");
+      assert.ok(pageDown.day);
+
+      await page.keyboard.press("PageUp");
+      await page.waitForTimeout(50);
+      const pageUp = await page.evaluate(() => ({
+        day: document.activeElement?.getAttribute("data-day"),
+        role: document.activeElement?.getAttribute("role"),
+      }));
+      assert.equal(pageUp.role, "gridcell", "PageUp must restore focus to a day cell");
       await page.keyboard.press("Escape");
 
       // R3: existing toast must restack above a newly opened dialog (elementFromPoint).

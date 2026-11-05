@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import {
@@ -27,6 +27,26 @@ function dayKey(day: PersianYmd): string {
   return `${day.year}-${day.month}-${day.day}`;
 }
 
+function clampDay(day: number, year: number, month: number): number {
+  return Math.max(1, Math.min(daysInPersianMonth(year, month), day));
+}
+
+/** First day of the week row that contains `day` (Saturday-first grid). */
+function homeDayOfWeek(day: number, startWeekday: number): number {
+  const index = startWeekday + day - 1;
+  const weekStartIndex = index - (index % 7);
+  if (weekStartIndex < startWeekday) return 1;
+  return weekStartIndex - startWeekday + 1;
+}
+
+/** Last day of the week row that contains `day` (Saturday-first grid). */
+function endDayOfWeek(day: number, startWeekday: number, maxDay: number): number {
+  const index = startWeekday + day - 1;
+  const weekEndIndex = index - (index % 7) + 6;
+  const dayAtEnd = weekEndIndex - startWeekday + 1;
+  return Math.min(maxDay, dayAtEnd);
+}
+
 export function PersianCalendarField({ label, value, onChange, timeLabel }: Props) {
   const { date, time } = splitTehranInput(value);
   const selected = date ? gregorianDateToPersian(date) : null;
@@ -35,6 +55,11 @@ export function PersianCalendarField({ label, value, onChange, timeLabel }: Prop
   const [focusDay, setFocusDay] = useState(1);
   const titleId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusDay = useRef<number | null>(null);
+
+  const startWeekday = persianMonthStartWeekday(cursor.year, cursor.month);
+  const maxDay = daysInPersianMonth(cursor.year, cursor.month);
+  const rovingDay = clampDay(focusDay, cursor.year, cursor.month);
 
   const weeks = useMemo(() => {
     const days = daysInPersianMonth(cursor.year, cursor.month);
@@ -48,7 +73,17 @@ export function PersianCalendarField({ label, value, onChange, timeLabel }: Prop
     return rows;
   }, [cursor.year, cursor.month]);
 
-  const maxDay = daysInPersianMonth(cursor.year, cursor.month);
+  useLayoutEffect(() => {
+    if (focusDay !== rovingDay) setFocusDay(rovingDay);
+  }, [focusDay, rovingDay]);
+
+  useLayoutEffect(() => {
+    if (pendingFocusDay.current == null) return;
+    const day = pendingFocusDay.current;
+    pendingFocusDay.current = null;
+    const button = gridRef.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
+    button?.focus();
+  }, [cursor.year, cursor.month, rovingDay]);
 
   function selectDay(day: PersianYmd) {
     const gregorian = persianYmdToGregorian(day.year, day.month, day.day);
@@ -66,47 +101,67 @@ export function PersianCalendarField({ label, value, onChange, timeLabel }: Prop
   }
 
   function moveFocus(nextDay: number) {
-    const clamped = Math.max(1, Math.min(maxDay, nextDay));
+    const clamped = clampDay(nextDay, cursor.year, cursor.month);
+    pendingFocusDay.current = clamped;
     setFocusDay(clamped);
+    // Same-month moves still need focus after state commit.
     queueMicrotask(() => {
-      const button = gridRef.current?.querySelector<HTMLElement>(`[data-day="${clamped}"]`);
-      button?.focus();
+      if (pendingFocusDay.current == null) return;
+      const day = pendingFocusDay.current;
+      pendingFocusDay.current = null;
+      gridRef.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
     });
+  }
+
+  function goToMonth(next: PersianYmd, restoreFocus: boolean) {
+    const clamped = clampDay(focusDay, next.year, next.month);
+    if (restoreFocus) pendingFocusDay.current = clamped;
+    setCursor(next);
+    setFocusDay(clamped);
+  }
+
+  function shiftMonth(delta: number, restoreFocus: boolean) {
+    goToMonth(shiftPersianMonth(cursor.year, cursor.month, delta), restoreFocus);
+  }
+
+  function shiftYear(delta: number, restoreFocus: boolean) {
+    goToMonth({ year: cursor.year + delta, month: cursor.month, day: clampDay(focusDay, cursor.year + delta, cursor.month) }, restoreFocus);
+  }
+
+  function gridHasFocus(): boolean {
+    const active = document.activeElement;
+    return !!active && !!gridRef.current?.contains(active);
   }
 
   function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // RTL grid: ArrowLeft advances the day, ArrowRight retreats.
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      moveFocus(focusDay + 1);
+      moveFocus(rovingDay + 1);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      moveFocus(focusDay - 1);
+      moveFocus(rovingDay - 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      moveFocus(focusDay - 7);
+      moveFocus(rovingDay - 7);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      moveFocus(focusDay + 7);
+      moveFocus(rovingDay + 7);
     } else if (event.key === "Home") {
       event.preventDefault();
-      moveFocus(focusDay - ((focusDay - 1) % 7));
+      moveFocus(homeDayOfWeek(rovingDay, startWeekday));
     } else if (event.key === "End") {
       event.preventDefault();
-      moveFocus(Math.min(maxDay, focusDay + (6 - ((focusDay - 1) % 7))));
+      moveFocus(endDayOfWeek(rovingDay, startWeekday, maxDay));
     } else if (event.key === "PageUp") {
       event.preventDefault();
-      const prev = shiftPersianMonth(cursor.year, cursor.month, -1);
-      setCursor(prev);
-      setFocusDay(1);
+      shiftMonth(-1, true);
     } else if (event.key === "PageDown") {
       event.preventDefault();
-      const next = shiftPersianMonth(cursor.year, cursor.month, 1);
-      setCursor(next);
-      setFocusDay(1);
+      shiftMonth(1, true);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      selectDay({ year: cursor.year, month: cursor.month, day: focusDay });
+      selectDay({ year: cursor.year, month: cursor.month, day: rovingDay });
     }
   }
 
@@ -149,13 +204,37 @@ export function PersianCalendarField({ label, value, onChange, timeLabel }: Prop
       >
         <div className="c24-persian-cal" role="group" aria-label={label}>
           <div className="c24-row c24-persian-cal__nav">
-            <Button type="button" variant="ghost" onClick={() => setCursor((c) => shiftPersianMonth(c.year, c.month, -1))}>ماه قبل</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => shiftMonth(-1, gridHasFocus())}
+            >
+              ماه قبل
+            </Button>
             <strong aria-live="polite">{persianMonthLabel(cursor.year, cursor.month)}</strong>
-            <Button type="button" variant="ghost" onClick={() => setCursor((c) => shiftPersianMonth(c.year, c.month, 1))}>ماه بعد</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => shiftMonth(1, gridHasFocus())}
+            >
+              ماه بعد
+            </Button>
           </div>
           <div className="c24-row c24-persian-cal__nav">
-            <Button type="button" variant="ghost" onClick={() => setCursor((c) => ({ ...c, year: c.year - 1 }))}>سال قبل</Button>
-            <Button type="button" variant="ghost" onClick={() => setCursor((c) => ({ ...c, year: c.year + 1 }))}>سال بعد</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => shiftYear(-1, gridHasFocus())}
+            >
+              سال قبل
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => shiftYear(1, gridHasFocus())}
+            >
+              سال بعد
+            </Button>
           </div>
           <div
             ref={gridRef}
@@ -176,7 +255,7 @@ export function PersianCalendarField({ label, value, onChange, timeLabel }: Prop
                     return <span key={`e-${weekIndex}-${cellIndex}`} role="gridcell" className="c24-persian-cal__empty" aria-hidden="true" />;
                   }
                   const isSelected = selected && dayKey(selected) === dayKey(cell);
-                  const tabIndex = cell.day === focusDay ? 0 : -1;
+                  const tabIndex = cell.day === rovingDay ? 0 : -1;
                   return (
                     <button
                       key={dayKey(cell)}
