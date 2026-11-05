@@ -24,6 +24,7 @@
 .c24-media-preview img { width:112px; height:112px; object-fit:cover; border:1px solid var(--color-border); border-radius:12px; }
 .c24-media-preview .c24-row { gap:4px; }
 .c24-media-preview .c24-btn { padding-inline:8px; font-size:12px; }
+.c24-media-preview .c24-food-image { border:1px solid var(--color-border); border-radius:12px; }
 
 .c24-mobile-nav { display:none; }
 @media(max-width:600px) {
@@ -93,7 +94,7 @@
 .c24-table td.c24-row { display:table-cell; }
 .c24-table td.c24-row .c24-btn { margin-inline-end:8px; }
 .c24-table-actions { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
-.c24-active-order { display:flex; flex-direction:column; align-items:stretch; gap:12px; background:#fff!important; box-shadow:0 6px 24px #462a1908; }
+.c24-active-order { display:flex; flex-direction:column; align-items:stretch; gap:12px; background:var(--color-surface)!important; box-shadow:0 6px 24px #462a1908; }
 .c24-active-order__meta { display:flex; flex-direction:column; gap:4px; }
 .c24-order-actions { display:flex; flex-direction:column; gap:8px; width:100%; }
 .c24-order-actions__primary { display:flex; flex-wrap:nowrap; gap:8px; width:100%; }
@@ -148,3 +149,16 @@
 .c24-table-scroll { min-width:0; }
 .c24-app:has(.c24-ops-dock) .c24-btn--primary,
 .c24-app:has(.c24-ops-dock) .c24-action-settle { background:#232323; border-color:#232323; color:#fff; }
+
+html[data-theme="dark"] .c24-metrics p,
+html[data-theme="dark"] .c24-staff-products .c24-cart-row,
+html[data-theme="dark"] #c24-live-calls .c24-cart-row,
+html[data-theme="dark"] #c24-live-orders .c24-cart-row,
+html[data-theme="dark"] .c24-category-image-editor,
+html[data-theme="dark"] .c24-order-product,
+html[data-theme="dark"] .c24-order-product__photo {
+  background:var(--color-surface-muted); color:var(--color-text); border-color:var(--color-border);
+}
+html[data-theme="dark"] .c24-media-preview img { background:var(--color-surface-muted); }
+html[data-theme="dark"] .c24-icon-action--danger { background:#a51d30; color:#fff; border-color:#a51d30; }
+html[data-theme="dark"] .c24-persian-cal__day.is-selected { background:var(--color-accent-text); color:var(--color-bg); }

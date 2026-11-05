@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -24,6 +25,8 @@ type ThemeContextValue = {
   resolved: ResolvedTheme;
   setPreference: (preference: ThemePreference) => void;
   panelTheming: boolean;
+  saving: boolean;
+  saveError: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -41,6 +44,9 @@ export function ThemeProvider({ children, bootstrapTheme }: Props) {
     resolveInitialTheme(bootstrapTheme, entry, userId),
   );
   const resolved = resolveTheme(preference);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     clearOtherUserThemeCaches(userId);
@@ -50,20 +56,29 @@ export function ThemeProvider({ children, bootstrapTheme }: Props) {
 
   const setPreference = useCallback(
     (next: ThemePreference) => {
-      if (!panelTheming) return;
+      if (!panelTheming || savingRef.current) return;
+      savingRef.current = true;
+      setSaving(true);
+      setSaveError(false);
+      const previous = preference;
       setPreferenceState(next);
       writeStoredTheme(userId, next);
       applyResolvedTheme(resolveTheme(next), true);
-      void staffMutate("staff/preferences", "PATCH", { theme: next }).catch(() => {
-        // Keep optimistic local preference; next refresh reconciles from server.
-      });
+      void staffMutate("staff/preferences", "PATCH", { theme: next })
+        .catch(() => {
+          setPreferenceState(previous);
+          writeStoredTheme(userId, previous);
+          applyResolvedTheme(resolveTheme(previous), true);
+          setSaveError(true);
+        })
+        .finally(() => { savingRef.current = false; setSaving(false); });
     },
-    [panelTheming, userId],
+    [panelTheming, userId, preference],
   );
 
   const value = useMemo(
-    () => ({ preference, resolved, setPreference, panelTheming }),
-    [preference, resolved, setPreference, panelTheming],
+    () => ({ preference, resolved, setPreference, panelTheming, saving, saveError }),
+    [preference, resolved, setPreference, panelTheming, saving, saveError],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

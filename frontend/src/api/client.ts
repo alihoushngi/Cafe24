@@ -1,5 +1,7 @@
 import type { PublicCategory, PublicProduct, PaginationMeta } from "@/types/catalog";
 
+let guestSessionRevision = 0;
+
 export type ApiError = {
   code: string;
   message: string;
@@ -60,6 +62,7 @@ export async function apiFetch<T>(
   init: RequestInit = {},
   opts?: { staff?: boolean; csrf?: string | null },
 ): Promise<T> {
+  const sessionRevision = guestSessionRevision;
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (opts?.staff) {
@@ -83,8 +86,16 @@ export async function apiFetch<T>(
     const err = (payload ?? {}) as ApiError;
     err.code = err.code ?? `http_${response.status}`;
     err.data = { ...(err.data ?? {}), status: response.status };
+    if (!opts?.staff && response.status === 401 &&
+      ["auth_required", "session_expired"].includes(err.code) &&
+      /^(session$|orders(?:[/?]|$)|calls(?:[/?]|$)|reviews(?:[/?]|$))/.test(path) &&
+      sessionRevision === guestSessionRevision) {
+      window.dispatchEvent(new Event("cafe24:session-invalid"));
+    }
     throw err;
   }
+  // An older request must not invalidate a newly scanned table session.
+  if (path === "sessions/exchange") guestSessionRevision += 1;
   return payload as T;
 }
 

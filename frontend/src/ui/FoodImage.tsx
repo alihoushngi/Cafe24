@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { MenuIcon } from "@/menu/MenuIcons";
 
@@ -16,12 +16,12 @@ type Phase = "empty" | "loading" | "ready" | "error";
  * Stable product/category image with design-system placeholder for
  * missing, loading, and failed URLs. Never shows a broken-image icon.
  */
-export function FoodImage({ src, name, className = "", width, height }: Props) {
-  const [phase, setPhase] = useState<Phase>(() => (src ? "loading" : "empty"));
+export function FoodImage(props: Props) {
+  return <FoodImageContent key={props.src ?? ""} {...props} />;
+}
 
-  useEffect(() => {
-    setPhase(src ? "loading" : "empty");
-  }, [src]);
+function FoodImageContent({ src, name, className = "", width, height }: Props) {
+  const [phase, setPhase] = useState<Phase>(() => (src ? "loading" : "empty"));
 
   const showImg = !!src && phase === "ready";
 
@@ -39,26 +39,17 @@ export function FoodImage({ src, name, className = "", width, height }: Props) {
         >
           <MenuIcon name="coffee" />
         </span>
-      ) : (
+      ) : null}
+      {src ? (
         <img
-          className="c24-food-image__img is-ready"
+          className={cn("c24-food-image__img", showImg ? "is-ready" : "is-pending")}
           src={src}
-          alt={name}
+          alt={showImg ? name : ""}
           loading="lazy"
           decoding="async"
           width={width}
           height={height}
-          onError={() => setPhase("error")}
-        />
-      )}
-      {src && phase === "loading" ? (
-        <img
-          className="c24-food-image__img is-pending"
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          aria-hidden="true"
+          aria-hidden={!showImg || undefined}
           onLoad={() => setPhase("ready")}
           onError={() => setPhase("error")}
         />

@@ -1,4 +1,4 @@
-import { categoryImage } from "@/menu/categoryImage";
+import { FoodImage } from "@/ui/FoodImage";
 import { useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatPriceToman, stateLabel } from "@/locale/format";
@@ -357,8 +357,8 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
         </select>
       </label>
       <div className="c24-media-preview">
-        {form.image_id && mediaUrls[form.image_id] && <img src={mediaUrls[form.image_id]} alt={locale === "fa" ? "تصویر اصلی محصول" : "Featured product image"} />}
-        {form.gallery_ids.map((id, index) => <div key={id}>{mediaUrls[id] && <img src={mediaUrls[id]} alt={`${locale === "fa" ? "تصویر گالری" : "Gallery image"} ${index + 1}`} />}<div className="c24-row"><Button variant="ghost" disabled={index === 0} onClick={() => setForm(f => { const ids = [...f.gallery_ids]; [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!]; return { ...f, gallery_ids: ids }; })}>{locale === "fa" ? "قبلی" : "Earlier"}</Button><Button variant="ghost" onClick={() => setForm(f => ({ ...f, gallery_ids: f.gallery_ids.filter(value => value !== id) }))}>{locale === "fa" ? "حذف" : "Remove"}</Button></div></div>)}
+        <FoodImage src={form.image_id ? mediaUrls[form.image_id] : null} name="تصویر اصلی محصول" width={112} height={112} />
+        {form.gallery_ids.map((id, index) => <div key={id}><FoodImage src={mediaUrls[id]} name={`تصویر گالری ${index + 1}`} width={112} height={112} /><div className="c24-row"><Button variant="ghost" disabled={index === 0} onClick={() => setForm(f => { const ids = [...f.gallery_ids]; [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!]; return { ...f, gallery_ids: ids }; })}>{locale === "fa" ? "قبلی" : "Earlier"}</Button><Button variant="ghost" onClick={() => setForm(f => ({ ...f, gallery_ids: f.gallery_ids.filter(value => value !== id) }))}>{locale === "fa" ? "حذف" : "Remove"}</Button></div></div>)}
       </div>
       <div className="c24-row">
         <Button
@@ -424,7 +424,7 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
           <tbody>
             {products.filter(p => (!status || p.status === status) && `${p.name_fa} ${p.name_en || ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((p) => (
               <tr key={p.id}>
-                <td>{p.image && <img src={p.image.url} alt="" width={48} height={48} loading="lazy" style={{ objectFit: "contain" }} />}</td><td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
+                <td><FoodImage src={p.image?.url} name={p.name_fa} width={48} height={48} /></td><td>{locale === "en" ? p.name_en || p.name_fa : p.name_fa}</td>
                 <td>{formatPriceToman(locale, p.price_toman)}</td>
                 <td>
                   {stateLabel(locale, p.status)}
@@ -449,7 +449,7 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
       <Dialog open={categoryOpen} variant="sheet" title={catForm.id ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی"} closeLabel={t("close")} onClose={() => setCategoryOpen(false)}>
       <div className="c24-editor-grid">
       <div className="c24-category-image-editor">
-        {catForm.image_id && (mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url) && <img src={mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url} alt="تصویر دسته" width={96} height={96} />}
+        <FoodImage src={catForm.image_id ? mediaUrls[catForm.image_id] || categories.find(c => c.id === catForm.id)?.image?.url : null} name="تصویر دسته" width={96} height={96} />
         <Button variant="secondary" onClick={() => void pickMedia(false).then(ids => setCatForm(c => ({ ...c, image_id: ids[0] ?? null }))).catch(() => pushToast("انتخاب تصویر ممکن نشد", "danger"))}>انتخاب یا بارگذاری تصویر دسته</Button>
         {catForm.image_id && <Button variant="ghost" onClick={() => setCatForm(c => ({ ...c, image_id: null }))}>حذف تصویر دسته</Button>}
       </div>
@@ -507,7 +507,7 @@ export function CatalogPanel({ mode = "products", products, categories, busy, se
       </div></Dialog>{mode === "categories" && <ul className="c24-cart-list">
         {categories.map((c) => (
           <li key={c.id} className="c24-cart-row">
-            <div className="c24-row"><img src={categoryImage(c)} alt="" width={64} height={64} style={{ objectFit: "contain" }} />
+            <div className="c24-row"><FoodImage src={c.image?.url} name={c.name_fa} width={64} height={64} />
               {locale === "en" ? c.name_en || c.name_fa : c.name_fa}
               {!c.active || !c.path_active ? (
                 <span className="c24-muted"> ({locale === "fa" ? "غیرفعال" : "inactive"})</span>

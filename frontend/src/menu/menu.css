@@ -17,7 +17,7 @@
 .c24-menu-sentinel { min-height:48px; text-align:center; margin-block:24px; }
 .c24-category-grid { display:grid; grid-auto-flow:column; grid-template-rows:repeat(2,78px); grid-auto-columns:174px; gap:12px; overflow-x:auto; padding:6px 2px 12px; scrollbar-width:thin; }
 .c24-category-tile { display:flex; flex-direction:row-reverse; align-items:center; justify-content:space-between; gap:6px; padding:8px 12px; border:1px solid transparent; border-radius:18px; background:#efeeec; color:var(--color-text); cursor:pointer; font-size:12px; font-weight:600; }
-.c24-category-tile img { width:72px; height:76px; margin-top:-14px; object-fit:contain; filter:drop-shadow(0 5px 3px #29201b18); }
+.c24-category-tile > .c24-food-image { width:72px; height:76px; margin-top:-14px; filter:drop-shadow(0 5px 3px #29201b18); }
 .c24-category-tile[aria-pressed="true"] { border:2px solid var(--color-accent-text); background:var(--color-primary); color:var(--color-on-primary); }
 .c24-customer .c24-product-grid { gap:24px 18px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .c24-customer .c24-product-card { background:white; border:1px solid #f0e9e5; border-radius:24px; padding:12px; gap:8px; height:100%; box-shadow:0 8px 24px #462a1910; overflow:visible; }
@@ -127,7 +127,7 @@
 .c24-category-grid--all .c24-category-tile span { overflow-wrap:anywhere; }
 @media(min-width:768px) { .c24-category-grid--all { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-columns:auto; } }
 @media(min-width:1024px) { .c24-category-grid--all { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-@media(max-width:360px) { .c24-category-grid--all .c24-category-tile { padding-inline:8px; } .c24-category-grid--all .c24-category-tile img { width:56px; } }
+@media(max-width:360px) { .c24-category-grid--all .c24-category-tile { padding-inline:8px; } .c24-category-grid--all .c24-category-tile > .c24-food-image { width:56px; } }
 
 .c24-customer:has(.c24-categories-page) .c24-app__header { border-radius:26px; }
 
@@ -146,21 +146,13 @@
 @keyframes c24-bell { 0%,100% { color:#f4c69d; transform:rotate(0); } 40%,60% { color:#e9a3aa; transform:rotate(14deg); } 50% { transform:rotate(-14deg); } }
 /* Table chip lives in the compact header; keep a shared class for non-header fallbacks. */
 .c24-table-chip { margin:0; font-size:15px; font-weight:700; color:var(--color-text); line-height:1.25; }
-.c24-food-image { position:relative; display:block; width:100%; height:100%; min-height:inherit; overflow:hidden; border-radius:inherit; }
-.c24-food-image__img { display:block; width:100%; height:100%; object-fit:contain; }
-.c24-food-image__img.is-pending { position:absolute; inset:0; opacity:0; pointer-events:none; }
-.c24-food-placeholder { display:grid; place-items:center; width:100%; height:100%; min-height:72px; background:var(--color-surface-muted); color:var(--color-text-muted); border-radius:inherit; }
-.c24-food-placeholder.is-loading { animation:c24-placeholder-pulse 1.2s ease-in-out infinite; }
-.c24-food-placeholder svg { width:28px; height:28px; opacity:0.7; }
-@keyframes c24-placeholder-pulse { 0%,100% { opacity:1; } 50% { opacity:0.55; } }
-@media (prefers-reduced-motion: reduce) { .c24-food-placeholder.is-loading { animation:none; } }
 .c24-cart-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0 12px; }
 .c24-cart-heading h2 { margin:0; font-size:18px; }
 .c24-qr-scan { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 12px; border:1px solid var(--color-border); border-radius:14px; background:#fff; color:var(--color-text); cursor:pointer; font:inherit; }
 .c24-qr-scan svg { width:20px; height:20px; }
 .c24-cart .c24-cart-list { gap:16px; }
 .c24-cart .c24-cart-row { grid-template-columns:100px minmax(0,1fr); padding:16px; border:1px solid #eee2d8; border-radius:22px; background:#fffaf6; gap:16px; box-shadow:0 6px 20px #462a1908; }
-.c24-cart .c24-cart-row > img,.c24-cart .c24-cart-row > .c24-food-placeholder { width:100px; height:120px; object-fit:contain; grid-row:1/3; background:#f5e7da; border-radius:18px; }
+.c24-cart .c24-cart-row > img,.c24-cart .c24-cart-row > .c24-food-image { width:100px; height:120px; object-fit:contain; grid-row:1/3; background:#f5e7da; border-radius:18px; }
 .c24-cart-info { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .c24-cart-name { display:block; width:100%; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
 .c24-cart-info .c24-qty { margin-top:0; align-self:flex-start; }
@@ -173,7 +165,7 @@
 .c24-scanner { width:100%; max-height:50vh; background:#222; border-radius:20px; object-fit:cover; }
 .c24-product-card__media:disabled { opacity:1; cursor:default; }
 .c24-menu-skeleton { display:grid; gap:16px; }
-@media(max-width:360px) { .c24-cart .c24-cart-row { grid-template-columns:80px minmax(0,1fr); padding:10px; gap:10px; } .c24-cart .c24-cart-row > img { width:80px; height:110px; } .c24-cart-line-total strong { font-size:11px; } }
+@media(max-width:360px) { .c24-cart .c24-cart-row { grid-template-columns:80px minmax(0,1fr); padding:10px; gap:10px; } .c24-cart .c24-cart-row > .c24-food-image { width:80px; height:110px; } .c24-cart-line-total strong { font-size:11px; } }
 @media(prefers-reduced-motion:reduce) {
   .c24-bottom-nav button, .c24-bottom-nav button.is-active, .c24-bottom-nav button[aria-current="page"] { transition:none; transform:none; }
   .c24-waiter-button svg { animation:none; }

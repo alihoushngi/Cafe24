@@ -430,3 +430,12 @@ dialog[open] > .c24-toast-viewport {
     animation: none;
   }
 }
+
+.c24-food-image { position:relative; display:block; width:100%; height:100%; min-height:inherit; overflow:hidden; border-radius:inherit; flex-shrink:0; }
+.c24-food-image__img { display:block; width:100%; height:100%; object-fit:contain; }
+.c24-food-image__img.is-pending { position:absolute; inset:0; opacity:0; pointer-events:none; }
+.c24-food-placeholder { display:grid; place-items:center; width:100%; height:100%; min-height:0; background:var(--color-surface-muted); color:var(--color-text-muted); border-radius:inherit; }
+.c24-food-placeholder.is-loading { animation:c24-placeholder-pulse 1.2s ease-in-out infinite; }
+.c24-food-placeholder svg { width:28px; height:28px; opacity:0.7; }
+@keyframes c24-placeholder-pulse { 0%,100% { opacity:1; } 50% { opacity:0.55; } }
+@media (prefers-reduced-motion: reduce) { .c24-food-placeholder.is-loading { animation:none; } }

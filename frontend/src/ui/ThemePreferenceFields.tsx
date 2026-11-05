@@ -10,12 +10,12 @@ const OPTIONS: Array<{ value: ThemePreference; fa: string; en: string }> = [
 /** Per-account panel appearance; no effect on the customer menu. */
 export function ThemePreferenceFields() {
   const { locale } = useLocale();
-  const { preference, setPreference, panelTheming } = useTheme();
+  const { preference, setPreference, panelTheming, saving, saveError } = useTheme();
   if (!panelTheming) return null;
   const fa = locale === "fa";
 
   return (
-    <fieldset className="c24-field c24-theme-pref">
+    <fieldset className="c24-field c24-theme-pref" disabled={saving} aria-busy={saving || undefined} onClick={event => event.stopPropagation()}>
       <legend className="c24-field__label">{fa ? "ظاهر پنل" : "Panel appearance"}</legend>
       <p className="c24-muted">
         {fa
@@ -36,6 +36,8 @@ export function ThemePreferenceFields() {
           </label>
         ))}
       </div>
+      {saving ? <p role="status">{fa ? "در حال ذخیره ظاهر پنل…" : "Saving panel appearance…"}</p> : null}
+      {saveError ? <p role="alert">{fa ? "ظاهر پنل ذخیره نشد؛ انتخاب قبلی بازگردانده شد. دوباره انتخاب کنید." : "Appearance could not be saved. Previous setting restored; select again to retry."}</p> : null}
     </fieldset>
   );
 }
