@@ -198,7 +198,14 @@ self.addEventListener('push', (event) => {
     if (data.tag) tag = String(data.tag);
     if (data.url) url = String(data.url);
   } catch (e) { /* ignore */ }
-  event.waitUntil(self.registration.showNotification(title, { body, tag, data: { url } }));
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag,
+    data: { url },
+    silent: false,
+    renotify: true,
+    vibrate: [120, 60, 120],
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {

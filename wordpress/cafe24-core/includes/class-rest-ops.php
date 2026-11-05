@@ -153,6 +153,30 @@ final class Rest_Ops {
 				'permission_callback' => static function () { return Staff_Auth::authorize( current_user_can( Capabilities::VIEW_ORDERS ) ? Capabilities::VIEW_ORDERS : Capabilities::HANDLE_CALLS ); },
 			)
 		);
+
+		$prefs_auth = static function () {
+			return Staff_Auth::authorize(
+				current_user_can( Capabilities::VIEW_ORDERS )
+					? Capabilities::VIEW_ORDERS
+					: ( current_user_can( Capabilities::HANDLE_CALLS ) ? Capabilities::HANDLE_CALLS : Capabilities::MANAGE_SETTINGS )
+			);
+		};
+		register_rest_route(
+			'cafe24/v1',
+			'/staff/preferences',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( self::class, 'get_preferences' ),
+					'permission_callback' => $prefs_auth,
+				),
+				array(
+					'methods'             => 'PATCH',
+					'callback'            => array( self::class, 'patch_preferences' ),
+					'permission_callback' => $prefs_auth,
+				),
+			)
+		);
 	}
 
 	/** @param WP_REST_Request $request Request. @return \WP_REST_Response|\WP_Error */
@@ -320,5 +344,28 @@ final class Rest_Ops {
 		}
 		$ok = Push::unsubscribe( $id );
 		return is_wp_error( $ok ) ? $ok : Http::success( array( 'deleted' => true ) );
+	}
+
+	/** Own-account UI preferences only (not global cafe settings). */
+	public static function get_preferences( WP_REST_Request $request ) {
+		unset( $request );
+		$user_id = get_current_user_id();
+		return Http::success( User_Preferences::for_user( $user_id ) );
+	}
+
+	/** @param WP_REST_Request $request Request. @return \WP_REST_Response|\WP_Error */
+	public static function patch_preferences( WP_REST_Request $request ) {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return Http::error( 'invalid_payload', __( 'Invalid preference payload.', 'cafe24' ), 400 );
+		}
+		$user_id = get_current_user_id();
+		if ( array_key_exists( 'theme', $body ) ) {
+			$result = User_Preferences::set_theme( $user_id, $body['theme'] );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+		}
+		return Http::success( User_Preferences::for_user( $user_id ) );
 	}
 }

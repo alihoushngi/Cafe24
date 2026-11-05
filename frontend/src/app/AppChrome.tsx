@@ -9,6 +9,9 @@ type Props = {
   bare?: boolean;
   title: string;
   subtitle?: string;
+  /** Compact table badge inside the header (customer session). */
+  tableBadge?: string | null;
+  tableBadgeLoading?: boolean;
   installRole?: "customer" | "management";
   showInstall?: boolean;
   children: ReactNode;
@@ -20,6 +23,8 @@ export function AppChrome({
   children,
   compact = false,
   bare = false,
+  tableBadge = null,
+  tableBadgeLoading = false,
   installRole = "customer",
   showInstall = true,
 }: Props) {
@@ -40,6 +45,7 @@ export function AppChrome({
   }, []);
 
   const offlineText = onlineBannerText(locale, online);
+  const showTableSlot = compact && (tableBadgeLoading || !!tableBadge);
 
   return (
     <div className={`c24-app${compact ? " c24-app--compact" : ""}${bare ? " c24-app--bare" : ""}`}>
@@ -63,9 +69,22 @@ export function AppChrome({
                 height={compact ? 36 : 64}
               />
             ) : null}
-            <div>
+            <div className="c24-brand-text">
               <h1 className="c24-app__brand">{title}</h1>
               {!compact && subtitle ? <p className="c24-muted">{subtitle}</p> : null}
+              {showTableSlot ? (
+                <p
+                  className={`c24-table-chip${tableBadgeLoading && !tableBadge ? " is-loading" : ""}`}
+                  role="status"
+                  aria-busy={tableBadgeLoading && !tableBadge ? true : undefined}
+                >
+                  {tableBadge
+                    ? `${locale === "fa" ? "میز" : "Table"} ${tableBadge}`
+                    : locale === "fa"
+                      ? "شناسایی میز…"
+                      : "Finding table…"}
+                </p>
+              ) : null}
             </div>
           </div>
           {showInstall ? <InstallButton role={installRole} iconOnly={compact} /> : null}

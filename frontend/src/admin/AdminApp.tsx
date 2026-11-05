@@ -6,6 +6,7 @@ import { InstallButton } from "@/pwa/InstallButton";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatDateTime, formatPriceToman, stateLabel, tehranInputToUtc } from "@/locale/format";
 import { Button } from "@/ui/Button";
+import { ThemePreferenceFields } from "@/ui/ThemePreferenceFields";
 import { EmptyState } from "@/ui/EmptyState";
 import { ErrorState } from "@/ui/ErrorState";
 import { Skeleton } from "@/ui/Skeleton";
@@ -746,6 +747,7 @@ img{width:280px;height:280px}
 
       {!loading && !error && tab === "settings" && settings ? (
         <section className="c24-stack">
+          <ThemePreferenceFields />
           <Input
             label={locale === "fa" ? "نام فارسی" : "Brand FA"}
             value={String(settings.brand_name_fa ?? "")}

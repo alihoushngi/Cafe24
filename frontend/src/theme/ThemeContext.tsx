@@ -4,10 +4,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   type ReactNode,
 } from "react";
+import { staffMutate } from "@/api/client";
 import {
-  applyThemePreference,
+  applyResolvedTheme,
+  clearOtherUserThemeCaches,
+  isPanelEntry,
+  resolveInitialTheme,
+  resolveTheme,
+  writeStoredTheme,
   type ResolvedTheme,
   type ThemePreference,
 } from "./theme";
@@ -16,6 +23,7 @@ type ThemeContextValue = {
   preference: ThemePreference;
   resolved: ResolvedTheme;
   setPreference: (preference: ThemePreference) => void;
+  panelTheming: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -26,15 +34,36 @@ type Props = {
 };
 
 export function ThemeProvider({ children, bootstrapTheme }: Props) {
-  void bootstrapTheme;
-  const preference: ThemePreference = "light";
-  const resolved: ResolvedTheme = "light";
-  const setPreference = useCallback(() => { applyThemePreference("light"); }, []);
-  useEffect(() => { applyThemePreference("light"); }, []);
+  const entry = window.cafe24Bootstrap?.entry;
+  const userId = window.cafe24Bootstrap?.userId;
+  const panelTheming = isPanelEntry(entry);
+  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
+    resolveInitialTheme(bootstrapTheme, entry, userId),
+  );
+  const resolved = resolveTheme(preference);
+
+  useEffect(() => {
+    clearOtherUserThemeCaches(userId);
+    applyResolvedTheme(resolved, panelTheming);
+    if (panelTheming) writeStoredTheme(userId, preference);
+  }, [preference, resolved, panelTheming, userId]);
+
+  const setPreference = useCallback(
+    (next: ThemePreference) => {
+      if (!panelTheming) return;
+      setPreferenceState(next);
+      writeStoredTheme(userId, next);
+      applyResolvedTheme(resolveTheme(next), true);
+      void staffMutate("staff/preferences", "PATCH", { theme: next }).catch(() => {
+        // Keep optimistic local preference; next refresh reconciles from server.
+      });
+    },
+    [panelTheming, userId],
+  );
 
   const value = useMemo(
-    () => ({ preference, resolved, setPreference }),
-    [preference, resolved, setPreference],
+    () => ({ preference, resolved, setPreference, panelTheming }),
+    [preference, resolved, setPreference, panelTheming],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -24,6 +24,7 @@ import {
   subscribeStaffPush,
   type PushUiState,
 } from "@/pwa/register";
+import { ThemePreferenceFields } from "@/ui/ThemePreferenceFields";
 
 type FeedOrder = {
   id: number | string;
@@ -447,6 +448,9 @@ export function StaffApp({ embedded = false }: { embedded?: boolean }) {
           <MenuIcon name="bell" />
           <span>{pushStatusLabel(locale === "fa" ? "fa" : "en", pushState)}</span>
         </button>
+        <div className="c24-sheet-row c24-sheet-row--static">
+          <ThemePreferenceFields />
+        </div>
       </nav>
   );
 

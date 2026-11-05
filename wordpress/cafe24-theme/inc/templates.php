@@ -40,12 +40,16 @@ function cafe24_theme_public_bootstrap( string $entry ): array {
 	$staff_page = get_page_by_path( 'staff' );
 	$staff_url = $staff_page ? get_permalink( $staff_page ) : home_url( '/staff/' );
 	$settings = class_exists( '\Cafe24\Settings' ) ? \Cafe24\Settings::all() : array();
+	$panel_theme = 'light';
+	if ( 'staff' === $entry && is_user_logged_in() && class_exists( '\Cafe24\User_Preferences' ) ) {
+		$panel_theme = \Cafe24\User_Preferences::get_theme( get_current_user_id() );
+	}
 	return array(
 		'logoutUrl' => html_entity_decode( wp_logout_url( $staff_url ), ENT_QUOTES, 'UTF-8' ),
 		'restUrl'      => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
 		'nonce'        => wp_create_nonce( 'wp_rest' ),
 		'locale'       => cafe24_theme_resolve_locale(),
-		'theme'        => 'light',
+		'theme'        => $panel_theme,
 		'brandNameFa'  => $settings['brand_name_fa'] ?? 'کافه ۲۴',
 		'brandNameEn'  => $settings['brand_name_en'] ?? 'Cafe 24',
 		'entry'        => $entry,

@@ -73,3 +73,73 @@
     --motion-base: 0ms;
   }
 }
+
+/* Staff/admin panel dark theme only (customer menu stays light). */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #16141c;
+  --color-surface: #221f2a;
+  --color-surface-muted: #2c2836;
+  --color-text: #f4f0ea;
+  --color-text-muted: #b9b3c2;
+  --color-border: #3a3545;
+  --color-border-strong: #7d758a;
+  --color-primary: #3d2f28;
+  --color-accent-text: #f0c9a8;
+  --color-on-primary: #fff0e5;
+  --color-success: #3dba7a;
+  --color-danger: #f07178;
+  --color-warning: #e6b84d;
+  --color-focus-ring: #c4b0ff;
+  --color-overlay: rgb(8 6 12 / 0.62);
+  --color-skeleton: #2f2a38;
+  --color-skeleton-shine: #3d3748;
+  --color-price: #c9b6ff;
+  --color-pale-orange: #3d2f28;
+  --shadow-cta: 0 8px 20px rgb(0 0 0 / 0.35);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+
+html[data-theme="dark"] body {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+html[data-theme="dark"] .c24-sheet-row,
+html[data-theme="dark"] .c24-panel-nav,
+html[data-theme="dark"] .c24-filter-bar,
+html[data-theme="dark"] .c24-editor-grid,
+html[data-theme="dark"] .c24-order-sticky,
+html[data-theme="dark"] .c24-persian-cal__day,
+html[data-theme="dark"] .c24-icon-action,
+html[data-theme="dark"] #c24-live-calls,
+html[data-theme="dark"] #c24-live-orders {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+html[data-theme="dark"] .c24-input,
+html[data-theme="dark"] .c24-textarea,
+html[data-theme="dark"] .c24-qr-scan {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+html[data-theme="dark"] .c24-theme-pref__option {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--color-surface-muted);
+}
+html[data-theme="dark"] .c24-theme-pref__option.is-selected {
+  border-color: var(--color-accent-text);
+  background: color-mix(in srgb, var(--color-accent-text) 18%, transparent);
+}
+
+.c24-theme-pref__options { display:flex; flex-wrap:wrap; gap:8px; }
+.c24-theme-pref__option { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); cursor:pointer; }
+.c24-theme-pref__option.is-selected { border-color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent-text) 12%, transparent); }
+.c24-sheet-row--static { display:block; cursor:default; height:auto; min-height:0; padding:12px 14px; }

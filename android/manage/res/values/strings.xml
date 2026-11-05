@@ -5,4 +5,6 @@
   <string name="offline">اتصال برقرار نشد؛ اینترنت را بررسی کنید، سپس تازه‌سازی را بزنید.</string>
   <string name="refresh">تازه‌سازی</string>
   <string name="no_browser">مرورگر در دسترس نیست</string>
+  <string name="orders_channel">سفارش و فراخوان</string>
+  <string name="orders_channel_desc">اعلان سفارش جدید و فراخوان گارسون با صدا</string>
 </resources>

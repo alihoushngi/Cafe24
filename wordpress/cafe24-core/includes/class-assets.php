@@ -116,15 +116,19 @@ final class Assets {
 			true
 		);
 
+		$user_id = get_current_user_id();
+		$panel_theme = class_exists( __NAMESPACE__ . '\\User_Preferences' )
+			? User_Preferences::get_theme( $user_id )
+			: 'light';
 		$bootstrap = array(
 			'restUrl'     => esc_url_raw( rest_url( 'cafe24/v1/' ) ),
 			'nonce'       => wp_create_nonce( 'wp_rest' ),
 			'locale'      => 'fa',
-			'theme'       => 'light',
+			'theme'       => $panel_theme,
 			'brandNameFa' => 'کافه ۲۴',
 			'brandNameEn' => 'Cafe 24',
 			'entry'       => 'admin',
-			'userId' => get_current_user_id(),
+			'userId' => $user_id,
 			'capabilities' => Capabilities::current(),
 			'canDeleteOrders' => \Cafe24\Orders\Orders::can_delete(),
 			'usersUrl' => current_user_can( 'manage_options' ) && current_user_can( 'edit_users' ) ? admin_url( 'users.php?role=waiter' ) : null,

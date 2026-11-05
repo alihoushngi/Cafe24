@@ -9,11 +9,33 @@ export type PushUiState =
   | "auth_expired"
   | "error";
 
-/** Android System WebView clients (APK) lack reliable background Web Push. */
+type Cafe24NativeBridge = {
+  isNativeManageApp?: () => boolean;
+  getPushPlatform?: () => string;
+  requestNotificationPermission?: () => void;
+  getNotificationChannelId?: () => string;
+};
+
+function nativeBridge(): Cafe24NativeBridge | null {
+  const bridge = (window as Window & { Cafe24Native?: Cafe24NativeBridge }).Cafe24Native;
+  return bridge && typeof bridge === "object" ? bridge : null;
+}
+
+/** Android System WebView clients (APK) lack reliable Web Push without FCM. */
 export function isAndroidWebView(): boolean {
   if (typeof navigator === "undefined") return false;
+  if (nativeBridge()?.isNativeManageApp?.()) return true;
   const ua = navigator.userAgent || "";
   return /; wv\)/i.test(ua) || /\bwv\b/i.test(ua);
+}
+
+/** Native manage app bridge present; FCM token wiring still requires Firebase config. */
+export function nativeManagePushStatus(): "pending_fcm" | null {
+  const bridge = nativeBridge();
+  if (!bridge?.isNativeManageApp?.()) return null;
+  const platform = bridge.getPushPlatform?.() || "";
+  if (platform.includes("fcm")) return "pending_fcm";
+  return "pending_fcm";
 }
 
 export function pushPermissionState(): PushUiState {
@@ -155,6 +177,11 @@ export function pushStatusLabel(locale: "fa" | "en", state: PushUiState): string
     return locale === "fa" ? "مجوز اعلان رد شده است" : "Notification permission denied";
   }
   if (state === "unsupported") {
+    if (nativeManagePushStatus()) {
+      return locale === "fa"
+        ? "اعلان پس‌زمینه بومی نیازمند پیکربندی FCM است"
+        : "Native background Push needs FCM configuration";
+    }
     return locale === "fa" ? "اعلان پس‌زمینه در این برنامه پشتیبانی نمی‌شود" : "Background notifications unsupported here";
   }
   if (state === "auth_expired") {

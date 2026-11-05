@@ -106,8 +106,11 @@ final class Admin_Page {
 			return;
 		}
 
+		$user_id = get_current_user_id();
+		$theme   = class_exists( '\\Cafe24\\User_Preferences' ) ? \Cafe24\User_Preferences::get_theme( $user_id ) : 'light';
+		$key     = 'cafe24.panelTheme.' . (int) $user_id;
 		echo '<div class="wrap" id="cafe24-admin-wrap">';
-		echo '<script>(function(){try{var p=localStorage.getItem("cafe24.theme");if(p!=="light"&&p!=="dark"&&p!=="system"){p="system";}var r=p==="system"?(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.dataset.theme=r;}catch(e){document.documentElement.dataset.theme="light";}})();</script>';
+		echo '<script>(function(){try{var server=' . wp_json_encode( $theme ) . ';var key=' . wp_json_encode( $key ) . ';var p=localStorage.getItem(key);if(p!=="light"&&p!=="dark"){p=server;}document.documentElement.dataset.theme=p||"light";}catch(e){document.documentElement.dataset.theme="light";}})();</script>';
 		echo '<div id="cafe24-admin-root"></div>';
 		echo '</div>';
 	}

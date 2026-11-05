@@ -2,19 +2,30 @@ package ir.menucafe24.manage;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.*;
 import android.widget.*;
 
-/** Online management WebView client. Chrome PWA supplies background Web Push. */
+/**
+ * Management WebView. Background Push with sound requires FCM (google-services.json +
+ * server key). This activity prepares the audible notification channel and permission
+ * surface; FCM token bridging is incomplete without project Firebase credentials.
+ */
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://menucafe24.ir";
+    /** Existing channel id — changing sound requires a new channel id on Android 8+. */
+    private static final String CHANNEL_ORDERS = "cafe24_orders_v2";
     private WebView web;
     private LinearLayout root;
     private TextView status;
@@ -28,6 +39,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        ensureOrderChannel();
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(250, 247, 241));
@@ -113,8 +125,47 @@ public final class MainActivity extends Activity {
             }
         });
         web.setDownloadListener((url, agent, disposition, type, length) -> external(Uri.parse(url)));
+        web.addJavascriptInterface(new Cafe24NativeBridge(), "Cafe24Native");
         if (state == null || web.restoreState(state) == null) {
             web.loadUrl(ORIGIN + getString(R.string.launch_path));
+        }
+    }
+
+    /** Audible staff channel. Migrating sound settings needs a new channel id (v2). */
+    private void ensureOrderChannel() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL_ORDERS,
+            getString(R.string.orders_channel),
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription(getString(R.string.orders_channel_desc));
+        channel.enableVibration(true);
+        channel.setSound(
+            Settings.System.DEFAULT_NOTIFICATION_URI,
+            new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        );
+        nm.createNotificationChannel(channel);
+    }
+
+    private final class Cafe24NativeBridge {
+        @JavascriptInterface public String getPushPlatform() {
+            return "webview-fcm-pending";
+        }
+        @JavascriptInterface public boolean isNativeManageApp() { return true; }
+        @JavascriptInterface public String getNotificationChannelId() { return CHANNEL_ORDERS; }
+        @JavascriptInterface public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 26);
+                }
+            });
         }
     }
 

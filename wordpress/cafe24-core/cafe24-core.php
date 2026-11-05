@@ -23,6 +23,7 @@ define( 'CAFE24_CORE_URL', plugin_dir_url( __FILE__ ) );
 require_once CAFE24_CORE_DIR . 'includes/class-capabilities.php';
 require_once CAFE24_CORE_DIR . 'includes/class-migrator.php';
 require_once CAFE24_CORE_DIR . 'includes/class-settings.php';
+require_once CAFE24_CORE_DIR . 'includes/class-user-preferences.php';
 require_once CAFE24_CORE_DIR . 'includes/class-post-types.php';
 require_once CAFE24_CORE_DIR . 'includes/class-activator.php';
 require_once CAFE24_CORE_DIR . 'includes/Support/class-http.php';
