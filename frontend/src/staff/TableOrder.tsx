@@ -16,6 +16,31 @@ import type { PublicProduct } from "@/types/catalog";
 type Line = { product_id: number; quantity: number; expected_unit_price_toman: number; name: string; note: string };
 type Intent = { key: string; table_id: number; items: Line[]; note: string };
 type Table = { id: number; label: string };
+type PriceChange = {
+  product_id: number;
+  expected?: number;
+  current_price?: number;
+  reason?: string;
+};
+
+function isDefinitiveRejection(err: ApiError): boolean {
+  const status = err.data?.status;
+  if (typeof status !== "number") return false;
+  if (status >= 500 || status === 408 || status === 429) return false;
+  return status >= 400 && status < 500;
+}
+
+function reconcileLines(lines: Line[], changes: PriceChange[]): Line[] {
+  return lines.flatMap((line) => {
+    const hit = changes.find((c) => c.product_id === line.product_id);
+    if (!hit) return [line];
+    if (hit.reason === "missing" || hit.reason === "unavailable") return [];
+    if (typeof hit.current_price === "number") {
+      return [{ ...line, expected_unit_price_toman: hit.current_price }];
+    }
+    return [line];
+  });
+}
 
 export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   const { locale } = useLocale();
@@ -37,6 +62,23 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+
+  useEffect(() => {
+    const dock = document.querySelector(".c24-ops-dock");
+    if (!(dock instanceof HTMLElement)) return;
+    const sync = () => {
+      const height = Math.ceil(dock.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--c24-dock-clearance", `${height + 12}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(dock);
+    window.addEventListener("resize", sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
 
   async function load() {
     const soft = products.length > 0;
@@ -102,7 +144,7 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
     submitting.current = true; setBusy(true); setError(""); setSuccess("");
     const intent = pending ?? { key: crypto.randomUUID(), table_id: Number(tableId), items: lines, note };
     try {
-      // Persist before transmission; retries after a lost response reuse the exact key/body.
+      // Persist before transmission; ambiguous failures reuse the exact key/body.
       localStorage.setItem(storage, JSON.stringify(intent));
       setPending(intent);
       const res = await apiFetch<Envelope<{ public_code: string; table_label: string }>>("staff/orders", {
@@ -113,8 +155,19 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
       await onCreated();
     } catch (e) {
       const err = e as ApiError;
-      // Keep draft/pending on failure so the waiter can retry the same order.
-      setError(err.message || (fa ? "پاسخ قطعی نرسید؛ همان سفارش را دوباره پیگیری کنید." : "No confirmed response. Retry this same order."));
+      if (["price_changed", "price_conflict", "product_unavailable"].includes(err.code)) {
+        const changes = (err.data?.changes ?? []) as PriceChange[];
+        setLines((prev) => reconcileLines(prev, changes));
+        localStorage.removeItem(storage);
+        setPending(null);
+        setError(err.message || (fa ? "قیمت یا موجودی تغییر کرده؛ پیش‌نویس قابل ویرایش است." : "Price or availability changed; draft remains editable."));
+      } else if (isDefinitiveRejection(err)) {
+        localStorage.removeItem(storage);
+        setPending(null);
+        setError(err.message || (fa ? "سفارش رد شد؛ پیش‌نویس را اصلاح کنید." : "Order rejected; edit the draft and try again."));
+      } else {
+        setError(err.message || (fa ? "پاسخ قطعی نرسید؛ همان سفارش را دوباره پیگیری کنید." : "No confirmed response. Retry this same order."));
+      }
     } finally { submitting.current = false; setBusy(false); }
   }
 
@@ -128,7 +181,7 @@ export function TableOrder({ onCreated }: { onCreated: () => Promise<void> }) {
   return <section className={`c24-stack c24-table-order${totalQty > 0 ? " c24-table-order--draft" : ""}`} aria-label={fa ? "ثبت سفارش میز" : "Place table order"}>
     <h2 className="c24-section-title">{fa ? "سفارش جدید برای میز" : "New table order"}</h2>
     {success && <p role="status" className="c24-lab-note">{success}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && !reviewOpen ? <p role="alert">{error}</p> : null}
     {pending && <p role="status">{fa ? "یک سفارش در انتظار تأیید است. برای جلوگیری از سفارش تکراری، ابتدا ثبت همین سفارش را پیگیری کنید." : "An order is awaiting confirmation. Retry this order before starting another."}</p>}
     <Button variant="ghost" disabled={busy || (loading && !products.length)} onClick={() => void load()}>{fa ? "تازه‌سازی میزها و منو" : "Refresh tables and menu"}</Button>
     <label className="c24-field"><span className="c24-field__label">{fa ? "میز سفارش" : "Order table"}</span>

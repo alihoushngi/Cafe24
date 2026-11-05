@@ -18,12 +18,18 @@ assert.equal(price.normalizeDigits("۱۲٣"), "123");
 assert.deepEqual(price.parsePriceInput(""), { status: "empty" });
 assert.deepEqual(price.parsePriceInput("12a"), { status: "invalid" });
 assert.deepEqual(price.parsePriceInput("۱۲۳۴۵۶۷"), { status: "ok", value: 1234567 });
+assert.deepEqual(price.parsePriceInput("100000000"), { status: "ok", value: 100_000_000 });
+assert.deepEqual(price.parsePriceInput("100000001"), { status: "range" });
+assert.deepEqual(price.parsePriceInput("1000000000"), { status: "range" });
+assert.deepEqual(price.parsePriceInput(String(Number.MAX_SAFE_INTEGER)), { status: "range" });
+assert.equal(price.MAX_PRICE_TOMAN, 100_000_000);
 assert.equal(
   price.tomanInWords(1234567),
   "یک میلیون و دویست و سی و چهار هزار و پانصد و شصت و هفت تومان",
 );
 assert.match(price.priceHelperText("1234567"), /۱٬۲۳۴٬۵۶۷ تومان/);
 assert.match(price.priceHelperText("abc"), /فقط رقم/);
+assert.match(price.priceHelperText("100000001"), /خارج از محدوده/);
 assert.equal(price.tomanInWords(0), "صفر تومان");
 
 const sample = persian.persianYmdToGregorian(1404, 8, 14);
@@ -50,9 +56,29 @@ assert.match(tableOrder, /مشاهده جزئیات و ثبت سفارش/);
 assert.match(tableOrder, /QuantityControl/);
 assert.match(tableOrder, /c24-order-sticky/);
 assert.match(tableOrder, /resetDraft/);
+assert.match(tableOrder, /isDefinitiveRejection/);
+assert.match(tableOrder, /price_conflict/);
+assert.match(tableOrder, /--c24-dock-clearance/);
+assert.match(tableOrder, /submitting\.current/);
 const toast = await readFile(new URL("../frontend/src/ui/Toast.tsx", import.meta.url), "utf8");
 assert.match(toast, /popover:\s*"manual"/);
 assert.match(toast, /showPopover/);
+assert.match(toast, /onDialogLayerChange/);
+assert.match(toast, /createPortal/);
+assert.match(toast, /dialog\[open\]/);
+const dialog = await readFile(new URL("../frontend/src/ui/Dialog.tsx", import.meta.url), "utf8");
+assert.match(dialog, /export function onDialogLayerChange/);
+assert.match(dialog, /notifyDialogLayerChange/);
+const calendar = await readFile(new URL("../frontend/src/ui/PersianCalendarField.tsx", import.meta.url), "utf8");
+assert.match(calendar, /role="grid"/);
+assert.match(calendar, /role="row"/);
+assert.match(calendar, /role="gridcell"/);
+assert.match(calendar, /ArrowLeft/);
+assert.match(calendar, /ArrowRight/);
+assert.match(calendar, /PageUp/);
+const panels = await readFile(new URL("../frontend/src/styles/panels.css", import.meta.url), "utf8");
+assert.match(panels, /--c24-dock-clearance/);
+assert.doesNotMatch(panels, /bottom:\s*76px/);
 const push = await readFile(new URL("../frontend/src/pwa/register.ts", import.meta.url), "utf8");
 assert.match(push, /restoreStaffPushState/);
 assert.match(push, /isAndroidWebView/);
@@ -68,5 +94,9 @@ const reports = await readFile(new URL("../frontend/src/admin/ReportsPanel.tsx",
 assert.match(reports, /نمایش آمار در این تاریخ/);
 assert.match(reports, /PersianCalendarField/);
 assert.match(reports, /draftDirty/);
+assert.match(reports, /requestSeq/);
+assert.match(reports, /seq !== requestSeq\.current/);
+assert.match(reports, /setAppliedFrom\(fromInput\)/);
+assert.doesNotMatch(reports, /setAppliedFrom\(draftFrom\)/);
 
-console.log("PASS task41 unit checks (price words, persian calendar, labels, toast popover, push restore, media caps)");
+console.log("PASS task41 unit checks (price words/range, persian calendar a11y, labels, toast restack, report sequencing, order rejection, dock clearance, push restore, media caps)");

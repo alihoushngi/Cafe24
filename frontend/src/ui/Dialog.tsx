@@ -11,7 +11,26 @@ import { IconButton } from "./IconButton";
 
 // Native dialog supplies modality/inert background; keep scroll locks safe for stacked dialogs.
 const openDialogs = new Set<HTMLDialogElement>();
+const layerListeners = new Set<() => void>();
 let previousOverflow = "";
+
+/** Notify overlays (e.g. toast popovers) when the dialog top-layer set changes. */
+export function onDialogLayerChange(listener: () => void): () => void {
+  layerListeners.add(listener);
+  return () => {
+    layerListeners.delete(listener);
+  };
+}
+
+function notifyDialogLayerChange(): void {
+  layerListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Listener failures must not break dialog open/close.
+    }
+  });
+}
 
 type Props = {
   open: boolean;
@@ -46,10 +65,12 @@ export function Dialog({
     if (openDialogs.size === 0) previousOverflow = document.documentElement.style.overflow;
     openDialogs.add(node);
     document.documentElement.style.overflow = "hidden";
+    notifyDialogLayerChange();
     return () => {
       if (node.open) node.close();
       openDialogs.delete(node);
       if (openDialogs.size === 0) document.documentElement.style.overflow = previousOverflow;
+      notifyDialogLayerChange();
       if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
     };
   }, [open, returnFocusRef]);

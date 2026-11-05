@@ -1,3 +1,6 @@
+/** Matches Cafe24\\Support\\Money::MAX_ORDER_TOTAL. */
+export const MAX_PRICE_TOMAN = 100_000_000;
+
 /** Normalize Persian/Arabic digits to ASCII; leave other characters. */
 export function normalizeDigits(input: string): string {
   return input
@@ -58,10 +61,11 @@ export function parsePriceInput(raw: string): PriceParseResult {
   const trimmed = normalizeDigits(raw).trim();
   if (trimmed === "") return { status: "empty" };
   if (!/^\d+$/.test(trimmed)) return { status: "invalid" };
-  if (trimmed.length > 15) return { status: "range" };
+  // Server Money::parse_toman rejects digit strings longer than 9 and values above MAX.
+  if (trimmed.length > 9) return { status: "range" };
   try {
     const value = Number(trimmed);
-    if (!Number.isSafeInteger(value) || value < 0) return { status: "range" };
+    if (!Number.isSafeInteger(value) || value < 0 || value > MAX_PRICE_TOMAN) return { status: "range" };
     return { status: "ok", value };
   } catch {
     return { status: "invalid" };

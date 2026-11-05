@@ -317,8 +317,14 @@
   gap: var(--space-2);
   pointer-events: none;
 }
-.c24-toast-viewport:popover-open {
+.c24-toast-viewport:popover-open,
+.c24-toast-viewport[data-toast-host="dialog"] {
   display: flex;
+}
+dialog[open] > .c24-toast-viewport {
+  /* Stay in the modal top layer, above sheet chrome/backdrop. */
+  position: fixed;
+  z-index: 2147483000;
 }
 
 .c24-toast {

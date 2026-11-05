@@ -1,5 +1,5 @@
 import { PersianCalendarField } from "@/ui/PersianCalendarField";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/locale/LocaleContext";
 import { formatNumber, formatPriceToman, utcToTehranInput, tehranInputToUtc } from "@/locale/format";
 import { tehranInputToPersian } from "@/locale/persianDate";
@@ -68,10 +68,16 @@ export function ReportsPanel({ tables }: Props) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [products, setProducts] = useState<ProductsReport | null>(null);
   const [hourly, setHourly] = useState<HourlyRow[]>([]);
+  const requestSeq = useRef(0);
+  const appliedRef = useRef({ from: initialFrom, to: initialTo });
+  /** Last requested range (may be unapplied on failure); used only for Retry. */
+  const attemptRef = useRef({ from: initialFrom, to: initialTo });
 
   const draftDirty = draftFrom !== appliedFrom || draftTo !== appliedTo;
 
   const load = useCallback(async (fromInput: string, toInput: string) => {
+    const seq = ++requestSeq.current;
+    attemptRef.current = { from: fromInput, to: toInput };
     setLoading(true);
     setError(null);
     try {
@@ -84,22 +90,25 @@ export function ReportsPanel({ tables }: Props) {
         staffGet<ProductsReport>(`admin/reports/products?${q}`),
         staffGet<HourlyRow[]>(`admin/reports/hourly?${q}`),
       ]);
+      if (seq !== requestSeq.current) return;
       setSummary(s.data);
       setProducts(p.data);
       setHourly(Array.isArray(h.data) ? h.data : []);
+      setAppliedFrom(fromInput);
+      setAppliedTo(toInput);
+      appliedRef.current = { from: fromInput, to: toInput };
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       const err = e as ApiError;
       setError(err.message || err.code);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [tableId]);
 
   useEffect(() => {
-    void load(appliedFrom, appliedTo);
-    // Initial + table filter only; draft date edits do not fetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tableId]);
+    void load(appliedRef.current.from, appliedRef.current.to);
+  }, [load]);
 
   function applyRange() {
     const fromUtc = tehranInputToUtc(draftFrom);
@@ -113,8 +122,6 @@ export function ReportsPanel({ tables }: Props) {
       return;
     }
     setRangeError(null);
-    setAppliedFrom(draftFrom);
-    setAppliedTo(draftTo);
     void load(draftFrom, draftTo);
   }
 
@@ -208,7 +215,7 @@ export function ReportsPanel({ tables }: Props) {
         <ErrorState
           title={t("errorTitle")}
           body={error}
-          action={<Button onClick={() => void load(appliedFrom, appliedTo)}>{t("retry")}</Button>}
+          action={<Button onClick={() => void load(attemptRef.current.from, attemptRef.current.to)}>{t("retry")}</Button>}
         />
       ) : null}
       {error && summary ? <p className="c24-lab-note" role="status">{error}</p> : null}
