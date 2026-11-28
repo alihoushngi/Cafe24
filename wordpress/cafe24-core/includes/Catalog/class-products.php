@@ -577,7 +577,7 @@ final class Products {
 
 		if ( null === $parsed['image_id'] ) {
 			delete_post_thumbnail( $post_id );
-		} else {
+		} elseif ( (int) get_post_thumbnail_id( $post_id ) !== (int) $parsed['image_id'] ) {
 			$thumb = set_post_thumbnail( $post_id, (int) $parsed['image_id'] );
 			if ( false === $thumb ) {
 				return Http::error( 'temporarily_unavailable', __( 'Could not set product image.', 'cafe24' ), 503 );
