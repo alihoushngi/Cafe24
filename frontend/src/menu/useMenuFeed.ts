@@ -10,7 +10,7 @@ export function useMenuFeed(category: number | null, search: string, refresh: nu
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const loader = useRef<() => Promise<void>>();
+  const loader = useRef<(() => Promise<void>) | undefined>(undefined);
   const feedKey = useRef<string | null>(null);
   const loadMore = useCallback(() => { void loader.current?.(); }, []);
 

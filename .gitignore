@@ -60,3 +60,5 @@ android/.gradle/
 android/**/build/
 android/local.properties
 **/google-services.json
+
+/graphify-out
